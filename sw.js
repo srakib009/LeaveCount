@@ -1,5 +1,6 @@
-const CACHE = 'leavecount-v1';
-const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'leavecount-v2';
+const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
+  './style.css?v=2.5', './lc-safety.js?v=2.5', './lc-core.js?v=2.5', './lc-leave.js?v=2.5', './lc-overtime.js?v=2.5', './lc-history.js?v=2.5', './lc-ui.js?v=2.5', './lc-backup.js?v=2.5', './lc-duty.js?v=2.5', './lc-boot.js?v=2.5', './lc-effects.js?v=2.5', './lc-firebase-config.js?v=2.5', './lc-cloud.js?v=2.5', './lc-home.js?v=2.5'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
