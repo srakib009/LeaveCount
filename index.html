@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <!-- 
-  Leave Count Application v2.8
+  Leave Count Application v2.9
+  v2.9: Performance — removed per-card/per-input backdrop blur (the main source of lag on budget phones), pulsing
+        box-shadow animations replaced by static/opacity-only, non-passive touchmove listener removed (it blocked
+        scrolling), clock timer pauses when app is hidden, long history lists skip off-screen rendering, Firebase
+        library now loads after the first screen is ready (faster start). Looks the same; no data/logic changes.
   v2.8: Login robustness — failed/closed Google login now always shows the reason (code) instead of failing silently;
         added a fallback "অন্য পদ্ধতিতে চেষ্টা করুন" (redirect) button; Firestore permission/connection errors show their code.
   v2.7: Fix — "কোন data রাখবেন?" dialog appeared wrongly after offline edits. Identical phone/cloud data now merges
@@ -102,7 +106,15 @@
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <title>Leave Count</title>
-  <style>
+  <script>
+/* v2.9: কম RAM-এর (<=4GB) ফোনে স্বয়ংক্রিয় "lite" মোড — শ্যাডো/অ্যানিমেশন বন্ধ, ডিজাইন একই থাকে।
+   হাতে বদলাতে: localStorage 'ui_lite' = '1' (সবসময় lite) বা '0' (কখনো না)। */
+(function () { try {
+  var o = localStorage.getItem('ui_lite'), low = navigator.deviceMemory && navigator.deviceMemory <= 4;
+  if (o === '1' || (o !== '0' && low)) document.documentElement.classList.add('lite');
+} catch (e) {} })();
+</script>
+<style>
     /* ===== GLOBAL BOX SIZING FIX ===== */
     *, *::before, *::after { box-sizing: border-box; }
     /* ===== MOBILE / WEBVIEW OPTIMIZATION ===== */
@@ -1645,6 +1657,47 @@
     .month-item:has(.month-input:not(:placeholder-shown)) { border-color: rgba(99,102,241,0.55); box-shadow: 0 0 0 3px var(--ui-ring), 0 6px 14px rgba(60,80,200,0.1); }
     @media (prefers-reduced-motion: reduce) { .usage-ring { transition: none; } .bd-bar i { transition: none; } }
 
+    /* =====================================================================
+       v2.9 — Performance layer (same look, much cheaper to render)
+       ===================================================================== */
+    /* backdrop-filter on every card/input/button = dozens of GPU blur layers while scrolling.
+       Cards sit on a plain gradient, so the blur was barely visible — drop it everywhere except the fixed top bar. */
+    [data-theme="glass"] .theme-card,
+    [data-theme="glass"] .month-input,
+    [data-theme="glass"] .ot-hero,
+    [data-theme="glass"] .month-save-btn,
+    [data-theme="glass"] .ot-month-grid,
+    .home-clock-card, .home-summary, .splash-logo, .toast,
+    #yearPickerModal, #confirmModal {
+      -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    }
+    [data-theme="glass"] .topbar { -webkit-backdrop-filter: blur(12px) !important; backdrop-filter: blur(12px) !important; }
+
+    /* animated box-shadow repaints every frame — use static glow / opacity-only pulse */
+    .admin-icon-ring { animation: none !important; box-shadow: 0 0 24px rgba(255,200,0,0.65), 0 0 0 6px rgba(255,215,0,0.12); }
+    .admin-badge { animation: none !important; box-shadow: 0 3px 16px rgba(255,185,0,0.6), 0 0 0 2px rgba(255,255,255,0.3); }
+    @keyframes dblDutyPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+    .double-duty-badge { box-shadow: 0 0 6px rgba(57,255,20,0.6) !important; will-change: opacity; }
+
+    /* lighter page/card entrance */
+    .page.active .card { animation-duration: 0.28s; }
+    .page.active { animation-duration: 0.22s; }
+
+    /* long lists: skip layout/paint of off-screen rows */
+    .hist-item { content-visibility: auto; contain-intrinsic-size: 96px; }
+
+    /* stop pull-to-refresh / scroll chaining without a JS touch handler */
+    .page-content, #home, #yearList { overscroll-behavior-y: contain; }
+
+    /* ---- lite mode (auto on <=4GB phones): no animations, no big shadows ---- */
+    html.lite *, html.lite *::before, html.lite *::after {
+      animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important; transition-delay: 0s !important;
+    }
+    html.lite .card, html.lite .stat-card, html.lite .month-item, html.lite .hist-item, html.lite .nav-card,
+    html.lite .emp-tile, html.lite .emp-hero, html.lite .usage-card, html.lite .home-clock-card, html.lite .home-summary { box-shadow: none !important; }
+    html.lite body .topbar { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
   </style>
 </head>
 <body>
@@ -2393,7 +2446,7 @@
         <button class="btn cs-btn" onclick="cloudRestorePrev()" style="width:100%;padding:11px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>আগের data ফিরিয়ে আনুন</button>
       </div>
       <div id="cloudMsg" style="display:none;font-size:12px;font-weight:700;margin-top:10px;line-height:1.5;"></div>
-      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.8</div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.9</div>
     </div>
 
     <!-- Info Card -->
@@ -4083,7 +4136,14 @@ function updateClock() {
   if (timeEl) timeEl.textContent = `${h}:${m}:${s} ${ampm}`;
   if (dateEl) dateEl.textContent = `${day}, ${date} ${month} ${year}`;
 }
-setInterval(updateClock, 1000);
+function _clockTick() {
+  if (document.hidden) return;
+  const h = document.getElementById('home');
+  if (h && !h.classList.contains('active')) return;
+  updateClock();
+}
+setInterval(_clockTick, 1000);
+document.addEventListener('visibilitychange', _clockTick);
 updateClock();
 
 // ========== INIT ==========
@@ -4541,17 +4601,8 @@ document.addEventListener('touchstart', function(e) {
 document.addEventListener('touchstart', function() {}, { passive: true });
 
 // ===== PREVENT PULL-TO-REFRESH IN WEBVIEW / APK =====
-let _touchStartY = 0;
-document.addEventListener('touchstart', function(e) {
-  _touchStartY = e.touches[0].clientY;
-}, { passive: true });
-document.addEventListener('touchmove', function(e) {
-  const el = e.target.closest('.page-content, #home, #yearList');
-  if (!el) return;
-  if (el.scrollTop <= 0 && e.touches[0].clientY > _touchStartY) {
-    e.preventDefault();
-  }
-}, { passive: false });
+// v2.9: the old non-passive touchmove listener forced the browser to wait for JS on every finger move
+// (visible scroll jank). CSS `overscroll-behavior` (html/body: none; scrollers: contain) does the same job.
 
 // ===== ESCAPE KEY CLOSES MODALS =====
 document.addEventListener('keydown', function(e) {
@@ -4610,11 +4661,25 @@ window.FIREBASE_CONFIG = {
 };
 </script>
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut }
-  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, onSnapshot }
-  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+// v2.9: Firebase লাইব্রেরি (বড় ফাইল) প্রথম স্ক্রিন দেখানোর পরে লোড হয় — অ্যাপ দ্রুত খোলে, শুরুতে হ্যাং কমে।
+// লোড শেষ হওয়ার আগে কেউ বাটন চাপলে নিচের অস্থায়ী ফাংশন একটা ছোট বার্তা দেখায়।
+window.cloudLogin = window.cloudSyncNow = window.cloudLoginAlt = window.cloudRestorePrev = function () {
+  const t = document.getElementById('cloudStatus'); if (t) t.textContent = 'ক্লাউড সিঙ্ক চালু হচ্ছে — কয়েক সেকেন্ড পরে আবার চাপুন';
+};
+await new Promise(function (resolve) {
+  const go = function () { if (window.requestIdleCallback) requestIdleCallback(function () { resolve(); }, { timeout: 2500 }); else setTimeout(resolve, 1200); };
+  if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
+});
+let initializeApp, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
+    initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, onSnapshot;
+let fbLoadFailed = false;
+try {
+  ({ initializeApp } = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"));
+  ({ getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } =
+    await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"));
+  ({ initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, onSnapshot } =
+    await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"));
+} catch (e) { fbLoadFailed = true; console.error('Firebase load failed', e); }
 
 const $ = id => document.getElementById(id);
 const cfg = window.FIREBASE_CONFIG;
@@ -4741,10 +4806,10 @@ function refreshPrev() {
   if (p) { const x = summarize(p.data); info.textContent = 'সিঙ্কের সময় বদলে যাওয়া আগের data সংরক্ষিত আছে (OT ' + x.ot + ' টি, Leave ' + x.lv + ' দিন) • ' + fmtTs(p.at); }
 }
 
-if (!configured) {
+if (!configured || fbLoadFailed) {
   const b = $('gLoginBtn');
   if (b) { b.disabled = true; b.style.opacity = '.5'; }
-  msg('⚠️ Firebase config এখনও বসানো হয়নি।', false);
+  msg(fbLoadFailed ? '⚠️ ক্লাউড সিঙ্ক চালু করা যায়নি — ইন্টারনেট চালু করে অ্যাপ আবার খুলুন। (ফোনের data নিরাপদ আছে)' : '⚠️ Firebase config এখনও বসানো হয়নি।', false);
   window.cloudLogin = window.cloudLogout = window.cloudSyncNow = window.cloudRestorePrev = function () {};
 } else {
   const app = initializeApp(cfg);
