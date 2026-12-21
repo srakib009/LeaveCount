@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <!-- 
-  Leave Count Application v2.9
+  Leave Count Application v2.10
+  v2.10: Fix — after an offline edit the cloud status spun forever ("সিঙ্ক হচ্ছে...") and "এখনই সিঙ্ক" did nothing:
+         Firestore keeps the offline write queued, the app ignored snapshots with pending writes and the server
+         acknowledgement fires no new snapshot. Now pending writes are tracked with waitForPendingWrites;
+         added a 12 s "slow connection" notice and long-polling auto-detect for weak mobile networks.
   v2.9: Performance — removed per-card/per-input backdrop blur (the main source of lag on budget phones), pulsing
         box-shadow animations replaced by static/opacity-only, non-passive touchmove listener removed (it blocked
         scrolling), clock timer pauses when app is hidden, long history lists skip off-screen rendering, Firebase
@@ -2446,7 +2450,7 @@
         <button class="btn cs-btn" onclick="cloudRestorePrev()" style="width:100%;padding:11px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>আগের data ফিরিয়ে আনুন</button>
       </div>
       <div id="cloudMsg" style="display:none;font-size:12px;font-weight:700;margin-top:10px;line-height:1.5;"></div>
-      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.9</div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.10</div>
     </div>
 
     <!-- Info Card -->
@@ -4671,13 +4675,13 @@ await new Promise(function (resolve) {
   if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
 });
 let initializeApp, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
-    initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, onSnapshot;
+    initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, onSnapshot, waitForPendingWrites;
 let fbLoadFailed = false;
 try {
   ({ initializeApp } = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"));
   ({ getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } =
     await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"));
-  ({ initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, onSnapshot } =
+  ({ initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, onSnapshot, waitForPendingWrites } =
     await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"));
 } catch (e) { fbLoadFailed = true; console.error('Firebase load failed', e); }
 
@@ -4814,10 +4818,11 @@ if (!configured || fbLoadFailed) {
 } else {
   const app = initializeApp(cfg);
   const auth = getAuth(app);
-  const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }), experimentalAutoDetectLongPolling: true });   // v2.10: দুর্বল মোবাইল নেটে সংযোগ টেকসই
   let prevUid = null;
   let user = null, unsub = null, applying = false, timer = null, uploading = false, again = false, seq = 0;
   let ready = false, cloudHasData = false, lastRemote = null, sizeWarned = false, conflictOpen = false;   // v2.4
+  let flushing = false, slowTimer = null;   // v2.10
 
   const isDirty = () => rawGet.call(localStorage, K_DIRTY) === '1';
 
@@ -4920,9 +4925,33 @@ if (!configured || fbLoadFailed) {
   function listen() {
     if (unsub) unsub();
     ready = false; cloudHasData = false;
+    clearTimeout(slowTimer);
+    // v2.10: ১২ সেকেন্ডেও ক্লাউডের সাড়া না এলে অন্তহীন ঘূর্ণির বদলে পরিষ্কার বার্তা
+    slowTimer = setTimeout(() => { if (!ready && user) status('⚠️ ক্লাউডের সাথে সংযোগ ধীর — আপনার data ফোনে নিরাপদ আছে, সংযোগ হলে নিজেই সিঙ্ক হবে'); }, 12000);
     unsub = onSnapshot(doc(db, 'users', user.uid), snap => {
-      if (snap.metadata.hasPendingWrites) return;
+      if (snap.metadata.hasPendingWrites) {
+        // v2.10 FIX: আগের সেশনে অফলাইনে করা লেখা Firestore-এর কাছে অপেক্ষায় আছে।
+        // আগে এই অবস্থায় অ্যাপ কিছুই করত না, আর সার্ভার গ্রহণ করলে নতুন কোনো ঘোষণাও আসে না —
+        // ফলে "সিঙ্ক হচ্ছে..." চিরকাল ঘুরত ও বাটন কাজ করত না।
+        if (uploading) return;   // এই সেশনের নিজের আপলোড — upload() নিজেই সামলাবে
+        const pend = snap.exists() ? snap.data() : null;
+        if (!ready) { ready = true; clearTimeout(slowTimer); cloudHasData = !!(pend && hasRealData(pend.data)); status('⏳ অফলাইনে করা বদল ক্লাউডে পাঠানো হচ্ছে...'); }
+        if (!flushing) {
+          flushing = true;
+          waitForPendingWrites(db).then(() => {
+            flushing = false;
+            if (pend && sameData(localData(), pend.data)) {      // পাঠানো data = এখনকার data → সিঙ্ক সম্পূর্ণ
+              rawSet.call(localStorage, K_TS, String(pend.updatedAt || Date.now()));
+              rawRemove.call(localStorage, K_DIRTY);
+              status('✅ ক্লাউডে সেভ হয়েছে');
+            } else if (isDirty()) { upload(); }                   // অপেক্ষার সময়ে আরও বদল হয়েছে
+            else status('✅ সিঙ্ক আছে');
+          }).catch(() => { flushing = false; });
+        }
+        return;
+      }
       if (conflictOpen) return;
+      clearTimeout(slowTimer);
       const localTs = Number(rawGet.call(localStorage, K_TS) || 0);
       const hasLocal = hasRealData(localData());
       const isFirst = first; first = false;
@@ -5041,7 +5070,7 @@ if (!configured || fbLoadFailed) {
   };
   window.cloudSyncNow = async function () {
     msg('');
-    if (!ready) { status('⏳ ক্লাউড যাচাই হচ্ছে — একটু অপেক্ষা করুন'); return; }
+    if (!ready) { status('⏳ ক্লাউড যাচাই হচ্ছে — নেট ধীর হলে সময় লাগে। আপনার data ফোনে নিরাপদ'); return; }
     if (cloudHasData && !hasRealData(localData())) {   // খালি ফোন → ক্লাউড মুছে ফেলার আগে সতর্কতা
       const c = await ask('ফোনে কোনো data নেই', 'এখন সিঙ্ক করলে ক্লাউডের data-ও খালি হয়ে যাবে। আপনি কি ক্লাউড থেকে data ফিরিয়ে আনতে চান?',
         [{ label: 'ক্লাউড থেকে data আনুন', icon: IC.cloud, value: 'cloud', primary: true }, { label: 'বাতিল', value: 'no' }, { label: 'ক্লাউডও খালি করুন', value: 'wipe' }]);
