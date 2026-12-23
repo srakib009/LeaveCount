@@ -1301,6 +1301,25 @@
     }
     .toast { border-radius: 16px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 
+    /* ---------- splash salam ---------- */
+    .splash-inner { padding-bottom: 40px; }
+    .splash-logo { margin-bottom: 34px; }
+    .splash-salam { margin-bottom: 22px; animation: fadeUp 0.6s ease 0.3s both; }
+    .splash-salam span {
+      display: block; white-space: nowrap; padding: 4px 2px;
+      font-size: clamp(24px, 8vw, 32px); font-weight: 800; line-height: 1.5;
+      background: linear-gradient(100deg, #ffd45e 0%, #fff3b8 25%, #ffffff 50%, #fff3b8 75%, #ffd45e 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent; color: transparent;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)) drop-shadow(0 0 12px rgba(255,212,94,0.45));
+      animation: salamShine 3s linear infinite;
+    }
+    .splash-salam::after {
+      content: ''; display: block; width: 130px; height: 2px; margin: 2px auto 0; border-radius: 2px;
+      background: linear-gradient(90deg, transparent, #ffd45e, transparent);
+    }
+    @keyframes salamShine { to { background-position: -200% center; } }
     /* ---------- splash polish ---------- */
     .splash-btn { box-shadow: 0 12px 32px rgba(0,0,0,0.28), 0 0 0 6px rgba(255,255,255,0.12); }
     .splash-logo { border-radius: 28px; }
@@ -1316,7 +1335,7 @@
       display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
       background: var(--ui-grad);
       border-radius: 0 0 38px 38px;
-      padding: 24px 18px 50px;
+      padding: 20px 18px 18px;
       box-shadow: 0 14px 34px rgba(40,60,200,0.32);
     }
     .home-header::before { width: 240px; height: 240px; top: -100px; right: -70px; background: rgba(255,255,255,0.09); }
@@ -1351,7 +1370,7 @@
     /* leave summary */
     .home-summary {
       position: relative; z-index: 3;
-      margin: -30px 14px 14px;
+      margin: 10px 14px 14px;
       border-radius: 28px; padding: 16px 14px 12px;
       background: var(--ui-card);
       border: 1px solid var(--ui-card-border);
@@ -1702,6 +1721,48 @@
     html.lite .emp-tile, html.lite .emp-hero, html.lite .usage-card, html.lite .home-clock-card, html.lite .home-summary { box-shadow: none !important; }
     html.lite body .topbar { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
+    /* ===== Overtime History — compact summary + Shift filter ===== */
+    .ot-hist-card { padding-top: 14px; }
+    .ot-hist-card > .section-header { row-gap: 2px !important; margin-bottom: 9px; }
+    .ot-cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+    .ot-cat-grid > button { justify-content: center; line-height: 1.2; min-width: 0; }
+    .ot-cat-foot { display: flex; align-items: center; justify-content: center; gap: 4px; }
+    .ot-cat-dot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 6px; }
+
+    .ot-shift-filter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin: 2px 0 14px; padding: 9px; border: 1.5px solid rgba(79,70,229,0.38); border-radius: 16px; background: rgba(99,102,241,0.06); }
+    .ot-shift-btn {
+      position: relative; min-height: 34px; padding: 5px 2px; border-radius: 10px;
+      border: 2px solid transparent; cursor: pointer; font-family: inherit;
+      font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.3px;
+      box-shadow: 0 3px 8px rgba(30,41,90,0.10);
+      transition: transform 0.15s, box-shadow 0.2s, background-color 0.2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ot-shift-btn:active { transform: scale(0.93); }
+    .osf-white  { background: linear-gradient(135deg, #ffffff, #e2e8f0); color: #475569; border-color: #cbd5e1; }
+    .osf-yellow { background: linear-gradient(135deg, #fefce8, #fde68a); color: #854d0e; border-color: #fcd34d; }
+    .osf-blue   { background: linear-gradient(135deg, #eff6ff, #bfdbfe); color: #1e40af; border-color: #93c5fd; }
+    .osf-green  { background: linear-gradient(135deg, #f0fdf4, #bbf7d0); color: #15803d; border-color: #86efac; }
+    .osf-all {
+      grid-column: 1 / -1; text-transform: none; font-size: 11px; min-height: 32px;
+      background: linear-gradient(135deg, #eef2ff, #ede9fe); color: #4338ca; border-color: #c7d2fe;
+    }
+    .ot-shift-btn.active { transform: translateY(-1px); }
+    .ot-shift-btn.active:active { transform: scale(0.93); }
+    .ot-shift-btn.active::before { content: '✓'; margin-right: 3px; }
+    .osf-white.active  { background: linear-gradient(135deg, #64748b, #334155); color: #fff; border-color: #fff; box-shadow: 0 0 0 2px #475569, 0 6px 14px rgba(51,65,85,0.35); }
+    .osf-yellow.active { background: linear-gradient(135deg, #fde047, #f59e0b); color: #451a03; border-color: #fff; box-shadow: 0 0 0 2px #d97706, 0 6px 14px rgba(217,119,6,0.38); }
+    .osf-blue.active   { background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #fff; border-color: #fff; box-shadow: 0 0 0 2px #1d4ed8, 0 6px 14px rgba(29,78,216,0.38); }
+    .osf-green.active  { background: linear-gradient(135deg, #10b981, #047857); color: #fff; border-color: #fff; box-shadow: 0 0 0 2px #047857, 0 6px 14px rgba(4,120,87,0.38); }
+    .osf-all.active    { background: linear-gradient(135deg, #1d4ed8, #7c3aed); color: #fff; border-color: #fff; box-shadow: 0 0 0 2px #4f46e5, 0 6px 14px rgba(79,70,229,0.38); }
+
+    [data-theme="dark"] .ot-shift-filter { border-color: rgba(129,140,248,0.5); background: rgba(129,140,248,0.08); }
+    [data-theme="dark"] .osf-white:not(.active)  { background: linear-gradient(135deg, #334155, #1e293b); color: #e2e8f0; border-color: #475569; }
+    [data-theme="dark"] .osf-yellow:not(.active) { background: linear-gradient(135deg, #713f12, #451a03); color: #fde68a; border-color: #854d0e; }
+    [data-theme="dark"] .osf-blue:not(.active)   { background: linear-gradient(135deg, #1e40af, #1e3a5f); color: #bfdbfe; border-color: #1d4ed8; }
+    [data-theme="dark"] .osf-green:not(.active)  { background: linear-gradient(135deg, #14532d, #052e16); color: #bbf7d0; border-color: #166534; }
+    [data-theme="dark"] .osf-all:not(.active)    { background: linear-gradient(135deg, #312e81, #1e1b4b); color: #c7d2fe; border-color: #4338ca; }
+
   </style>
 </head>
 <body>
@@ -1719,22 +1780,13 @@
         <line x1="8" y1="18" x2="12" y2="18"/>
       </svg>
     </div>
+    <div class="splash-salam" lang="bn"><span>আসসালামু আলাইকুম</span></div>
     <div class="splash-welcome">Welcome To</div>
     <div class="splash-title">Leave Count
       <span>Application</span>
     </div>
     <div class="splash-tagline">Track your leaves &amp; overtime with ease</div>
     <button class="splash-btn" onclick="goHome()">Get Started</button>
-    <div class="splash-dev" style="display:flex;align-items:center;justify-content:center;gap:10px;margin-top:24px;">
-      <span style="font-size:13px;font-weight:400;color:rgba(255,255,255,0.45);letter-spacing:1.5px;text-transform:uppercase;">Developer</span>
-      <span style="color:rgba(255,255,255,0.3);font-size:13px;">:</span>
-      <span style="font-size:16px;font-weight:900;color:white;letter-spacing:1px;font-style:italic;text-shadow:0 2px 12px rgba(255,255,255,0.25);">Rakib</span>
-      <!-- Bangladesh Flag SVG -->
-      <svg width="26" height="17" viewBox="0 0 26 17" xmlns="http://www.w3.org/2000/svg" style="border-radius:3px;box-shadow:0 1px 6px rgba(0,0,0,0.35);flex-shrink:0;">
-        <rect width="26" height="17" fill="#006A4E"/>
-        <circle cx="12" cy="8.5" r="5" fill="#F42A41"/>
-      </svg>
-    </div>
   </div>
 </div>
 
@@ -1892,7 +1944,7 @@
     <div class="hf-dev">Developed by Rakib Hossain</div>
     <div class="hf-meta">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-      <span>Telegram: @rakiib</span><span class="hf-sep">|</span><span>Version: 9.0.X</span>
+      <span>Telegram: @rakiib</span>
     </div>
   </div>
 </div><!-- /home -->
@@ -2320,7 +2372,7 @@
     </div>
 
     <!-- OT History -->
-    <div class="card">
+    <div class="card ot-hist-card">
       <div class="section-header" style="flex-wrap:wrap;gap:8px;">
         <div class="section-title">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
@@ -2359,43 +2411,46 @@
       </div>
 
       <!-- Duty Filter Buttons -->
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;">
+      <div class="ot-cat-grid">
         <button id="filter-cbc" onclick="setOTFilter('cbc')"
-          style="padding:10px 4px;border-radius:10px;border:2px solid #ede9fe;background:#ede9fe;color:#7c3aed;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:3px;">
-          <span style="width:8px;height:8px;border-radius:50%;background:#7c3aed;display:inline-block;"></span>
-          CBC Filler
-          <span id="count-cbc" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span>
+          style="padding:6px 3px;border-radius:10px;border:2px solid #ede9fe;background:#ede9fe;color:#7c3aed;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:1px;">
+          <span>CBC Filler</span>
+          <span class="ot-cat-foot"><span class="ot-cat-dot" style="background:#7c3aed;"></span><span id="count-cbc" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span></span>
         </button>
         <button id="filter-modul" onclick="setOTFilter('modul')"
-          style="padding:10px 4px;border-radius:10px;border:2px solid #dbeafe;background:#dbeafe;color:#1a56db;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:3px;">
-          <span style="width:8px;height:8px;border-radius:50%;background:#1a56db;display:inline-block;"></span>
-          Modul Man
-          <span id="count-modul" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span>
+          style="padding:6px 3px;border-radius:10px;border:2px solid #dbeafe;background:#dbeafe;color:#1a56db;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:1px;">
+          <span>Modul Man</span>
+          <span class="ot-cat-foot"><span class="ot-cat-dot" style="background:#1a56db;"></span><span id="count-modul" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span></span>
         </button>
         <button id="filter-extra" onclick="setOTFilter('extra')"
-          style="padding:10px 4px;border-radius:10px;border:2px solid #fef3c7;background:#fef3c7;color:#d97706;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:3px;">
-          <span style="width:8px;height:8px;border-radius:50%;background:#d97706;display:inline-block;"></span>
-          Extra Others
-          <span id="count-extra" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span>
+          style="padding:6px 3px;border-radius:10px;border:2px solid #fef3c7;background:#fef3c7;color:#d97706;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:1px;">
+          <span>Extra Others</span>
+          <span class="ot-cat-foot"><span class="ot-cat-dot" style="background:#d97706;"></span><span id="count-extra" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span></span>
         </button>
         <button id="filter-skell" onclick="setOTFilter('skell')"
-          style="padding:10px 4px;border-radius:10px;border:2px solid #ecfccb;background:#ecfccb;color:#65a30d;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:3px;">
-          <span style="width:8px;height:8px;border-radius:50%;background:#65a30d;display:inline-block;"></span>
-          Supervisor
-          <span id="count-skell" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span>
+          style="padding:6px 3px;border-radius:10px;border:2px solid #ecfccb;background:#ecfccb;color:#65a30d;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:1px;">
+          <span>Supervisor</span>
+          <span class="ot-cat-foot"><span class="ot-cat-dot" style="background:#65a30d;"></span><span id="count-skell" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span></span>
         </button>
         <button id="filter-blank" onclick="setOTFilter('blank')"
-          style="padding:10px 4px;border-radius:10px;border:2px solid #fce7f3;background:#fce7f3;color:#db2777;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:3px;">
-          <span style="width:8px;height:8px;border-radius:50%;background:#db2777;display:inline-block;"></span>
-          Blank Filter<br>&amp; Slide
-          <span id="count-blank" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span>
+          style="padding:6px 3px;border-radius:10px;border:2px solid #fce7f3;background:#fce7f3;color:#db2777;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:1px;">
+          <span>Blank Filter<br>&amp; Slide</span>
+          <span class="ot-cat-foot"><span class="ot-cat-dot" style="background:#db2777;"></span><span id="count-blank" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span></span>
         </button>
         <button id="filter-qad" onclick="setOTFilter('qad')"
-          style="padding:10px 4px;border-radius:10px;border:2px solid #cffafe;background:#cffafe;color:#0891b2;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:3px;">
-          <span style="width:8px;height:8px;border-radius:50%;background:#0891b2;display:inline-block;"></span>
-          Q.A.D
-          <span id="count-qad" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span>
+          style="padding:6px 3px;border-radius:10px;border:2px solid #cffafe;background:#cffafe;color:#0891b2;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:1px;">
+          <span>Q.A.D</span>
+          <span class="ot-cat-foot"><span class="ot-cat-dot" style="background:#0891b2;"></span><span id="count-qad" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span></span>
         </button>
+      </div>
+
+      <!-- Shift Filter Buttons -->
+      <div class="ot-shift-filter" role="group" aria-label="Shift filter">
+        <button type="button" class="ot-shift-btn osf-white"  id="osf-white"  aria-pressed="false" onclick="setOTShiftFilter('white')">White</button>
+        <button type="button" class="ot-shift-btn osf-yellow" id="osf-yellow" aria-pressed="false" onclick="setOTShiftFilter('yellow')">Yellow</button>
+        <button type="button" class="ot-shift-btn osf-blue"   id="osf-blue"   aria-pressed="false" onclick="setOTShiftFilter('blue')">Blue</button>
+        <button type="button" class="ot-shift-btn osf-green"  id="osf-green"  aria-pressed="false" onclick="setOTShiftFilter('green')">Green</button>
+        <button type="button" class="ot-shift-btn osf-all active" id="osf-all" aria-pressed="true" onclick="setOTShiftFilter(null)">Show All Shift</button>
       </div>
 
       <div id="otHist"></div>
@@ -3540,6 +3595,7 @@ function addOT() {
     _addOTLock = false;
     return; // toast was already shown by putOTRecs
   }
+  if (activeOTShift && !shifts.includes(activeOTShift)) resetOTShiftFilter();
 
   document.getElementById('otMonth').value = '';
   document.getElementById('otDate').value  = '';
@@ -3583,6 +3639,7 @@ function clearAllOT() {
     putOTRecs([]);
     // Reset month filter so the empty state is not confusingly month-scoped
     activeOTMonth = null;
+    resetOTShiftFilter();
     document.querySelectorAll('.ot-month-chip:not(.clear-chip)').forEach(c => c.classList.remove('selected'));
     const lbl = document.getElementById('otMonthBtnLabel');
     if (lbl) lbl.textContent = 'All Months';
@@ -3605,8 +3662,31 @@ function updateOTStats() {
 }
 
 // ========== OT HISTORY FILTER ==========
-let activeOTFilter = 'cbc'; // default: CBC Filler
+let activeOTFilter = null;  // null = all duty types together
 let activeOTMonth  = null;  // null = show all months
+let activeOTShift  = null;  // null = show all shifts (display-only filter)
+
+/* ---------- Shift filter (display only, never writes data) ---------- */
+function syncOTShiftButtons() {
+  ['white','yellow','blue','green','all'].forEach(k => {
+    const btn = document.getElementById('osf-' + k);
+    if (!btn) return;
+    const on = k === (activeOTShift || 'all');
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function setOTShiftFilter(shift) {
+  activeOTShift = shift;
+  syncOTShiftButtons();
+  setOTFilter(null); // show all duty types (un-highlights the cards and re-renders)
+}
+
+function resetOTShiftFilter() {
+  activeOTShift = null;
+  syncOTShiftButtons();
+}
 
 /* ---------- Month filter toggle ---------- */
 function toggleOTMonthFilter() {
@@ -3748,11 +3828,22 @@ function renderOTHist() {
   const allRecs = getOTRecs();
   // Apply duty-type filter first, then optional month filter
   const recs = allRecs.filter(r => {
-    if ((r.dutyType || 'modul') !== activeOTFilter) return false;
+    if (activeOTFilter && (r.dutyType || 'modul') !== activeOTFilter) return false;
     if (activeOTMonth && r.month !== activeOTMonth) return false;
+    // old records have r.shift (string), new have r.shifts (array)
+    if (activeOTShift && !(r.shifts || [r.shift || 'white']).includes(activeOTShift)) return false;
     return true;
   });
   const el   = document.getElementById('otHist');
+  if (!recs.length && activeOTShift) {
+    const catNames = { modul:'Modul Man', cbc:'CBC Filler', extra:'Extra Others', skell:'Supervisor', blank:'Blank Filter & Slide', qad:'Q.A.D' };
+    el.innerHTML = `<div class="empty-state">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+      </svg>
+      <p>No <strong>${cap(activeOTShift)}</strong> shift records${activeOTFilter ? ` in <strong>${catNames[activeOTFilter]}</strong>` : ''}${activeOTMonth ? ` for <strong>${activeOTMonth}</strong>` : ''}.</p>
+    </div>`; return;
+  }
   if (!recs.length) {
     const emptyMsg = activeOTMonth
       ? `No overtime records found for <strong>${activeOTMonth}</strong>.`
@@ -3846,6 +3937,7 @@ function resetOT() {
   showConfirm('সব Overtime ডেটা Reset করবেন?', function() {
     putOTRecs([]);
     activeOTMonth = null;
+    resetOTShiftFilter();
     document.querySelectorAll('.ot-month-chip:not(.clear-chip)').forEach(c => c.classList.remove('selected'));
     const lbl2 = document.getElementById('otMonthBtnLabel');
     if (lbl2) lbl2.textContent = 'All Months';
@@ -3913,6 +4005,7 @@ function switchYear(y) {
   closeYearPicker();
   // Reset month filter — different year has different records
   activeOTMonth = null;
+  resetOTShiftFilter();
   document.querySelectorAll('.ot-month-chip:not(.clear-chip)').forEach(c => c.classList.remove('selected'));
   const swLbl = document.getElementById('otMonthBtnLabel');
   if (swLbl) swLbl.textContent = 'All Months';
@@ -4169,7 +4262,7 @@ function init() {
   // Auto-fill OT form with today's month & date on startup
   setOTToday();
   // Default Overtime History view to the current running month instead of "All Months".
-  // Set this BEFORE setOTFilter('cbc') (which already triggers the one renderOTHist()
+  // Set this BEFORE setOTFilter(null) (which already triggers the one renderOTHist()
   // call below) so we don't cause a second/duplicate render at startup.
   const _curOTMonth = MONTHS[new Date().getMonth()];
   activeOTMonth = _curOTMonth;
@@ -4181,7 +4274,7 @@ function init() {
   const _otBtn = document.getElementById('otMonthToggleBtn');
   if (_otBtn) { _otBtn.classList.remove('active'); _otBtn.classList.add('filtering'); _otBtn.style.fontWeight = ''; }
   // Set default OT filter button styling (also triggers the single renderOTHist() call)
-  setOTFilter('cbc');
+  setOTFilter(null);
   // Re-run now that the current-month default above is set, so the hero
   // "Total Overtime Hours" figure matches the selected month from first load
   // (the earlier updateOTStats() call ran before activeOTMonth was set).
@@ -4328,6 +4421,7 @@ function reloadAllData() {
   updateOTStats();
   // Reset month filter before re-rendering so restored data is fully visible
   activeOTMonth = null;
+  resetOTShiftFilter();
   document.querySelectorAll('.ot-month-chip:not(.clear-chip)').forEach(c => c.classList.remove('selected'));
   const rlbl = document.getElementById('otMonthBtnLabel');
   if (rlbl) rlbl.textContent = 'All Months';
