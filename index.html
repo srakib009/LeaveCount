@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <!-- 
-  Leave Count Application v2.12
+  Leave Count Application v2.19
+  v2.19: Overtime page — after any data reload (cloud login/sync, restore, first open on a new install) the history
+         shows the current running month instead of "All Months"; bottom tab bar made smaller and more compact;
+         Duty Type boxes (Overtime form) made smaller with colour tints; hajira-rate strip and
+         Add Overtime Record form made more compact (CSS only).
+         Contact Me page redesigned (look only; links unchanged).
+         No data / calculation / sync logic touched.
+  v2.18: UI/UX polish layer (no data / sync logic touched): floating tab bar with sliding indicator and a live
+         cloud-sync dot, press feedback on buttons, haptic taps, confetti on successful saves, count-up numbers,
+         toast lifted above the tab bar, tab bar hides while the keyboard is open.
 v2.12: 7-day cloud history in users/{uid}/history (needs matching Firestore rule).
   v2.11: Data-loss hardening + rescue tools.
          (1) A cache-only "document does not exist" answer is no longer trusted as "cloud is empty" — the server is
@@ -2622,7 +2631,7 @@ v2.12: 7-day cloud history in users/{uid}/history (needs matching Firestore rule
         <button class="btn cs-btn" onclick="cloudRestorePrev()" style="width:100%;padding:11px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>আগের data ফিরিয়ে আনুন</button>
       </div>
       <div id="cloudMsg" style="display:none;font-size:12px;font-weight:700;margin-top:10px;line-height:1.5;"></div>
-      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.17</div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.19</div>
     </div>
 
     <!-- Rescue Card (v2.11) -->
@@ -2771,6 +2780,7 @@ v2.12: 7-day cloud history in users/{uid}/history (needs matching Firestore rule
           <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
         </svg></i><span><b>Facebook</b></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></a>
 </div>
+<div class="cp-foot">যেকোনো সমস্যা বা পরামর্শে মেসেজ করুন</div>
 
     </div>
 
@@ -2798,6 +2808,14 @@ v2.12: 7-day cloud history in users/{uid}/history (needs matching Firestore rule
   </div>
 </div>
 <div class="toast" id="toast"></div>
+
+<nav class="tabbar" id="tabbar" aria-label="Main navigation">
+  <span class="tab-ind" aria-hidden="true"></span>
+  <button type="button" class="tab" onclick="tabGo('home')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><b>Home</b></button>
+  <button type="button" class="tab" onclick="tabGo('leave')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg><b>Leave</b></button>
+  <button type="button" class="tab" onclick="tabGo('overtime')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg><b>Overtime</b></button>
+  <button type="button" class="tab" onclick="tabGo('dataio')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/><path d="M12 17v-5m-2.5 2.2L12 11.5l2.5 2.7"/></svg><b>Backup</b><i class="tab-dot" id="tabDot"></i></button>
+</nav>
 
 <script>
 // ========== DATA SAFETY LAYER (v1.7) ==========
@@ -2997,6 +3015,7 @@ function showPage(id, pushState = true) {
 
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById(id).classList.add('active');
+  if (typeof _tabSync === 'function') _tabSync(id);   // v2.18: tab bar
 
   // BUG FIX 3 (cont): Reset scroll position on every page visit so users
   //                   never land on a stale scroll position when re-entering a page.
@@ -4525,16 +4544,22 @@ function reloadAllData() {
   updateLeaveStats();
   renderLeaveHist();
   updateOTStats();
-  // Reset month filter before re-rendering so restored data is fully visible
-  activeOTMonth = null;
+  // v2.19: after a data reload (cloud login/sync, restore, first open on a new install) show the
+  // current running month — same default as app start — instead of "All Months".
+  // The month chip list still lets the user pick another month or clear it.
+  const _rlMonth = MONTHS[new Date().getMonth()];
+  activeOTMonth = _rlMonth;
   resetOTShiftFilter();
-  document.querySelectorAll('.ot-month-chip:not(.clear-chip)').forEach(c => c.classList.remove('selected'));
+  document.querySelectorAll('.ot-month-chip:not(.clear-chip)').forEach(c => {
+    c.classList.toggle('selected', c.textContent.trim() === _rlMonth.slice(0, 3));
+  });
   const rlbl = document.getElementById('otMonthBtnLabel');
-  if (rlbl) rlbl.textContent = 'All Months';
+  if (rlbl) rlbl.textContent = _rlMonth;
   const rdd = document.getElementById('otMonthDropdown');
   const rb  = document.getElementById('otMonthToggleBtn');
   if (rdd) rdd.classList.remove('open');
-  if (rb)  { rb.classList.remove('active', 'filtering'); rb.style.fontWeight = ''; }
+  if (rb)  { rb.classList.remove('active'); rb.classList.add('filtering'); rb.style.fontWeight = ''; }
+  updateOTStats();   // hero "Total Overtime Hours" must follow the month chosen above
   // BUG FIX v1.6: Removed direct renderOTHist() call here.
   // setOTFilter() below already calls renderOTHist() internally,
   // so calling it here caused another double render (same issue fixed in init()).
@@ -5509,6 +5534,248 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 </script>
 <script>
 (function(){function sky(){var e=document.querySelector('#home .home-header');if(!e)return;var h=new Date().getHours();e.dataset.sky=h>=5&&h<10?'morning':h>=10&&h<16?'day':h>=16&&h<19?'evening':'night';}sky();setInterval(sky,60000);})();
+</script>
+
+<style id="ui218">
+/* ===== v2.18 UI/UX polish ===== */
+/* page room for the tab bar + toast above it */
+.page-content { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 92px) !important; }
+body:not([data-page="splash"]) .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+
+/* floating tab bar */
+.tabbar {
+  position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  width: min(calc(100vw - 56px), 340px); height: 58px; padding: 5px;
+  display: grid; grid-template-columns: repeat(4, 1fr); align-items: stretch;
+  transform: translateX(-50%); z-index: 800; border-radius: 24px;
+  background: rgba(255,255,255,0.96); border: 1px solid rgba(100,116,139,0.18);
+  box-shadow: 0 16px 36px rgba(40,50,140,0.24), 0 2px 8px rgba(0,0,0,0.07);
+  transition: transform 0.34s cubic-bezier(0.34,1.2,0.64,1), opacity 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+[data-theme="dark"] .tabbar { background: rgba(30,41,59,0.97); border-color: rgba(148,163,184,0.2); box-shadow: 0 16px 36px rgba(0,0,0,0.55); }
+[data-theme="glass"] .tabbar { background: rgba(255,255,255,0.88); border-color: rgba(255,255,255,0.7); }
+body[data-page="splash"] .tabbar, body.kb-open .tabbar { transform: translate(-50%, 160%); opacity: 0; pointer-events: none; }
+.tab-ind {
+  position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 4); border-radius: 19px;
+  background: var(--ui-grad, linear-gradient(135deg, #1d4ed8, #6d3df0));
+  box-shadow: 0 8px 18px rgba(79,70,229,0.38);
+  transform: translateX(calc(var(--i, 0) * 100%));
+  transition: transform 0.42s cubic-bezier(0.34,1.35,0.64,1), opacity 0.2s;
+}
+.tabbar.none .tab-ind { opacity: 0; }
+.tab {
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 0; background: none; padding: 0; cursor: pointer; color: var(--text-secondary);
+  font-family: inherit; transition: color 0.2s, transform 0.12s;
+}
+.tab b { font-size: 10px; font-weight: 800; letter-spacing: 0.2px; }
+.tab svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.3s cubic-bezier(0.34,1.5,0.64,1); }
+.tab.on { color: #fff; }
+.tab.on svg { transform: translateY(-1px) scale(1.1); }
+.tab:active { transform: scale(0.9); }
+.tab-dot { position: absolute; top: 7px; left: calc(50% + 6px); width: 9px; height: 9px; border-radius: 50%; background: #f59e0b; border: 2px solid #fff; box-sizing: border-box; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+.tab-dot.ok { background: #10b981; } .tab-dot.busy { background: #3b82f6; } .tab-dot.err { background: #ef4444; } .tab-dot.warn, .tab-dot.out { background: #f59e0b; }
+[data-theme="dark"] .tab-dot { border-color: #1e293b; }
+
+/* touch feedback on every button */
+button, .nav-card, .splash-cards button { -webkit-tap-highlight-color: transparent; }
+@media (hover: none) {
+  button:not(:disabled):not(.tab):active, .nav-card:active { transform: scale(0.965); }
+  button, .nav-card { transition: transform 0.12s ease; }
+}
+
+/* celebration */
+.cf { position: fixed; width: 7px; height: 11px; border-radius: 2px; z-index: 100001; pointer-events: none; will-change: transform, opacity; }
+@media (prefers-reduced-motion: reduce) { .tab-ind, .tab svg, .tabbar { transition: none; } }
+</style>
+
+<style id="ui219">
+/* ===== v2.19 Duty Type picker (Overtime form): smaller, colour-tinted, same behaviour =====
+   CSS only. The selected state is still painted by selectDutyType() (green border + check);
+   unselected boxes are recognised by their inline border (var(--border)). */
+#overtime .duty-type-btn {
+  --dt: 100,116,139;
+  display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  min-height: 46px; padding: 7px 4px !important; border-radius: 14px !important; line-height: 1.15;
+  transition: transform 0.15s, box-shadow 0.2s, background 0.2s, border-color 0.2s !important;
+}
+#overtime #dt-modul { --dt: 26,86,219; }  #overtime #dt-cbc  { --dt: 124,58,237; }  #overtime #dt-extra { --dt: 217,119,6; }
+#overtime #dt-skell { --dt: 101,163,13; } #overtime #dt-blank { --dt: 219,39,119; } #overtime #dt-qad   { --dt: 8,145,178; }
+#overtime .duty-type-btn[style*="var(--border)"] {
+  background: linear-gradient(155deg, rgba(var(--dt),0.14), rgba(var(--dt),0.05)) !important;
+  border-color: rgba(var(--dt),0.30) !important;
+}
+#overtime .duty-type-btn > div:first-child {
+  width: 10px !important; height: 10px !important; margin: 0 !important;
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.75), 0 2px 5px rgba(var(--dt),0.45);
+}
+[data-theme="dark"] #overtime .duty-type-btn > div:first-child { box-shadow: 0 0 0 3px rgba(255,255,255,0.12), 0 2px 5px rgba(var(--dt),0.5); }
+#overtime .duty-type-btn .dt-check { width: 13px !important; height: 13px !important; top: 3px !important; right: 4px !important; font-size: 7.5px !important; }
+#overtime .duty-type-btn[style*="var(--success)"] { box-shadow: 0 6px 14px rgba(5,150,105,0.25); transform: translateY(-1px); }
+
+/* ===== v2.19 Overtime page: compact "হাজিরা প্রতি টাকা" strip + Add Overtime Record form (sizes only) ===== */
+#overtime [id^=rateRow-] { padding: 5px 4px !important; border-radius: 11px !important; min-height: 38px; gap: 1px !important;
+  box-shadow: inset 0 2.5px 0 var(--r), 0 3px 8px rgba(15,23,42,0.07); }
+#overtime [id^=rateRow-] span:first-child { width: 5px !important; height: 5px !important; }
+#overtime [id^=rateRow-] span:last-child { font-size: 8px !important; white-space: normal !important; line-height: 1.1; text-align: center; }
+#overtime [id^=rate-] { font-size: 13px !important; }
+#overtime div:has(> div > [id^=rateRow-]) { padding: 5px 8px !important; margin-bottom: 10px !important; border-radius: 14px !important; }
+#overtime div:has(> div > [id^=rateRow-]) > div:first-child { margin-bottom: 3px !important; }
+
+#overtime .card { padding: 14px; }
+#overtime .card-title { padding-bottom: 9px; margin-bottom: 11px; }
+#overtime .form-group { margin-bottom: 9px; }
+#overtime .form-label { font-size: 10px; margin-bottom: 4px; }
+#overtime .form-row .form-label { min-height: 16px; box-sizing: border-box; }   /* Month and Date inputs start at the same height */
+#overtime .form-input, #overtime .form-select { height: 42px; padding-top: 8px; padding-bottom: 8px; font-size: 15px; border-radius: 12px; }
+#overtime .shift-opt, #overtime .running-opt { padding-top: 9px; padding-bottom: 9px; }
+#overtime .btn.btn-primary { padding-top: 11px; padding-bottom: 11px; }
+</style>
+
+<style id="ui219c">
+/* ===== v2.19 Contact Me page redesign (look only; links/ids unchanged) ===== */
+#contact .contact-hero { background: linear-gradient(180deg,#131a3f 0%,#0a0e24 100%) !important; border: 1px solid rgba(255,255,255,0.10); border-radius: 30px; padding: 30px 18px 22px !important;
+  box-shadow: 0 18px 40px rgba(30,41,140,0.40); }
+#contact .contact-hero::before { content: "" !important; position: absolute; inset: 0 0 auto 0; width: auto; height: 150px; border-radius: 0; top: 0; left: 0; right: 0;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(255,255,255,0.28), transparent 45%),
+    radial-gradient(rgba(255,255,255,0.18) 1px, transparent 1.5px) 0 0 / 16px 16px,
+    linear-gradient(120deg,#2563eb 0%,#7c3aed 55%,#db2777 100%) !important;
+  clip-path: polygon(0 0,100% 0,100% 78%,0 100%); }
+#contact .contact-hero .contact-icon-wrap { width: 124px; height: 124px; padding: 4px; margin-bottom: 14px;
+  background: conic-gradient(from 200deg,#60a5fa,#a78bfa,#f472b6,#fbbf24,#60a5fa) !important; box-shadow: 0 14px 34px rgba(124,58,237,0.55); }
+#contact .contact-hero .contact-icon-wrap::after { content: "✓"; position: absolute; right: 4px; bottom: 6px; width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; color: #fff;
+  background: linear-gradient(135deg,#22c55e,#16a34a); border: 3px solid #0a0e24; box-sizing: border-box; box-shadow: 0 4px 10px rgba(0,0,0,0.4); }
+#contact .contact-hero .contact-icon-wrap img { border-color: #0a0e24; }
+#contact .contact-hero .contact-name { margin: 6px 0 9px; font-size: 27px; letter-spacing: -0.3px;
+  background: linear-gradient(90deg,#ffffff,#c7d2fe 60%,#f5d0fe); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+#contact .cp-role { padding: 7px 16px; background: linear-gradient(135deg,rgba(59,130,246,0.22),rgba(139,92,246,0.22)); border: 1px solid rgba(147,197,253,0.45); color: #bfdbfe;
+  box-shadow: 0 8px 20px rgba(37,99,235,0.28), inset 0 1px 0 rgba(255,255,255,0.12); }
+#contact .cp-info { margin: 20px 0 18px; padding: 0; border: 0; }
+#contact .cp-info div { gap: 12px; padding: 10px 12px; margin-bottom: 8px; border-radius: 16px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09); color: #dbe4ff; font-size: 13px; }
+#contact .cp-info i { width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 12px; }
+#contact .cp-info div:nth-child(1) i { background: rgba(59,130,246,0.20); color: #60a5fa; }
+#contact .cp-info div:nth-child(2) i { background: rgba(167,139,250,0.20); color: #c4b5fd; }
+#contact .cp-label { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; align-self: stretch; margin: 4px 0 14px; color: #cbd5e1; font-size: 12px; font-weight: 800; letter-spacing: 0.6px; }
+#contact .cp-label::before, #contact .cp-label::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg,transparent,rgba(148,163,184,0.55)); }
+#contact .cp-label::after { transform: scaleX(-1); }
+#contact .cp-row { gap: 10px; max-width: 340px; }
+#contact .cp-row .cp-link { --cc: 34,158,217; gap: 8px; padding: 14px 4px 12px; border-radius: 22px; border: 1px solid rgba(255,255,255,0.20);
+  background: linear-gradient(160deg,rgba(var(--cc),1),rgba(var(--cc),0.62));
+  box-shadow: 0 12px 24px rgba(var(--cc),0.38), inset 0 1px 0 rgba(255,255,255,0.28); }
+#contact .cp-row .cp-link:nth-child(1) { --cc: 34,158,217; }
+#contact .cp-row .cp-link:nth-child(2) { --cc: 31,189,90; }
+#contact .cp-row .cp-link:nth-child(3) { --cc: 24,119,242; }
+#contact .cp-row .cp-link i { width: 48px; max-width: none; height: 48px; aspect-ratio: auto; border-radius: 16px; background: rgba(255,255,255,0.22) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.3); color: #fff; }
+#contact .cp-row .cp-link i svg { width: 24px; height: 24px; }
+#contact .cp-row .cp-link b { font-size: 12px; font-weight: 800; letter-spacing: 0.2px; }
+#contact .cp-foot { margin-top: 16px; font-size: 11.5px; color: #94a3b8; text-align: center; }
+</style>
+
+<script id="ui218js">
+(function () {
+  var reduced = false; try { reduced = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  var lite = function () { return document.documentElement.classList.contains('lite'); };
+  var TAB = ['home', 'leave', 'overtime', 'dataio'];
+
+  window.hap = function (ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
+
+  // ---- tab bar ----
+  window._tabSync = function (id) {
+    document.body.setAttribute('data-page', id);
+    var bar = document.getElementById('tabbar'); if (!bar) return;
+    var i = TAB.indexOf(id);
+    bar.style.setProperty('--i', i < 0 ? 0 : i);
+    bar.classList.toggle('none', i < 0);
+    var tabs = bar.querySelectorAll('.tab');
+    for (var k = 0; k < tabs.length; k++) tabs[k].classList.toggle('on', k === i);
+  };
+  window.tabGo = function (id) {
+    hap(8);
+    var pg = document.getElementById(id);
+    if (pg && pg.classList.contains('active')) {                 // same tab again → scroll to top
+      var pc = pg.querySelector('.page-content'); if (pc) pc.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    showPage(id);
+  };
+  _tabSync('splash');
+  // hide the bar while a keyboard is up
+  document.addEventListener('focusin', function (e) { if (e.target && e.target.matches && e.target.matches('input,select,textarea')) document.body.classList.add('kb-open'); });
+  document.addEventListener('focusout', function () {
+    setTimeout(function () { var a = document.activeElement; if (!a || !a.matches || !a.matches('input,select,textarea')) document.body.classList.remove('kb-open'); }, 140);
+  });
+
+  // ---- live cloud-sync dot on the Backup tab ----
+  function dot() {
+    var d = document.getElementById('tabDot'); if (!d) return;
+    var cin = document.getElementById('cloudIn'), st = document.getElementById('cloudStatus');
+    var out = !cin || cin.style.display === 'none' || getComputedStyle(cin).display === 'none';
+    var k = out ? 'out' : (st && /\b(ok|busy|warn|err)\b/.exec(st.className) || ['ok'])[0];
+    d.className = 'tab-dot ' + k;
+    d.parentNode.setAttribute('aria-label', 'Backup' + (out ? ' — not signed in' : ''));
+  }
+  try {
+    var mo = new MutationObserver(dot);
+    ['cloudIn', 'cloudStatus'].forEach(function (id) { var el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class', 'style'] }); });
+  } catch (e) {}
+  dot(); setTimeout(dot, 1500); setTimeout(dot, 4000);
+
+  // ---- celebration ----
+  window.confetti = function (x, y) {
+    if (reduced || !document.body.animate) return;
+    var cols = ['#3b82f6', '#7c3aed', '#10b981', '#f59e0b', '#ec4899', '#06b6d4'], n = lite() ? 10 : 20, els = [], frag = document.createDocumentFragment();
+    for (var i = 0; i < n; i++) {
+      var d = document.createElement('i'); d.className = 'cf'; d.style.background = cols[i % cols.length];
+      d.style.left = x + 'px'; d.style.top = y + 'px'; if (i % 3 === 0) { d.style.borderRadius = '50%'; d.style.height = '8px'; }
+      frag.appendChild(d); els.push(d);
+    }
+    document.body.appendChild(frag);
+    els.forEach(function (d) {
+      var a = Math.random() * Math.PI * 2, v = 70 + Math.random() * 120, dx = Math.cos(a) * v, dy = Math.sin(a) * v - 70;
+      var an = d.animate([{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
+        { transform: 'translate(' + dx + 'px,' + (dy + 110) + 'px) rotate(' + (Math.random() * 600 - 300) + 'deg)', opacity: 0 }],
+        { duration: 850 + Math.random() * 400, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      an.onfinish = function () { d.remove(); };
+    });
+  };
+  var _toast = window.toast;
+  if (typeof _toast === 'function') {
+    window.toast = function (msg, icon, dur) {
+      _toast(msg, icon, dur);
+      try {
+        var m = String(msg || '');
+        if (/হয়নি|ভরা|ব্যর্থ/.test(m)) return;
+        if (/Overtime রেকর্ড যোগ|Restore হয়েছে|ফিরিয়ে আনা হয়েছে|data ফিরে এসেছে|Backup copied/.test(m)) { hap([12, 40, 18]); confetti(innerWidth / 2, innerHeight * 0.62); }
+        else if (/✅|সেভ হয়েছে/.test(m)) hap(14);
+      } catch (e) {}
+    };
+  }
+
+  // ---- count-up for the big numbers ----
+  function countUp(el) {
+    if (reduced) return;
+    var txt = (el.textContent || '').trim();
+    if (!/^\d+(\.\d+)?$/.test(txt) || txt === el.__last) return;
+    var to = parseFloat(txt), dec = (txt.split('.')[1] || '').length, from = parseFloat(el.__cur) || 0;
+    if (from === to) { el.__last = txt; return; }
+    var tok = el.__tok = (el.__tok || 0) + 1, t0 = performance.now(), D = 560;
+    (function step(t) {
+      if (el.__tok !== tok) return;
+      var k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3), v = from + (to - from) * e;
+      el.__cur = v; el.__last = k < 1 ? v.toFixed(dec) : txt; el.textContent = el.__last;
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  try {
+    ['statTotal', 'statUsed', 'statRemain'].forEach(function (id) {
+      var el = document.getElementById(id); if (!el) return;
+      new MutationObserver(function () { if ((el.textContent || '').trim() !== el.__last) countUp(el); }).observe(el, { childList: true, characterData: true, subtree: true });
+    });
+  } catch (e) {}
+})();
 </script>
 </body>
 </html>
