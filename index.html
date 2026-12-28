@@ -1,6 +1,16 @@
 <!DOCTYPE html>
 <!-- 
-  Leave Count Application v2.19
+  Leave Count Application v2.23
+  v2.23: (1) Restore refuses a backup with no real data or damaged data, and rolls back if writing fails.
+         (2) Logout no longer hangs offline; warns if changes are not in the cloud yet.
+         (3) Signed-in phone marks unsynced changes even if the Firebase library did not load.
+  v2.22: Current duty rate is written into OT records right away (not only when rates change), so cloud sync,
+         history and backups carry it. Signed-in phones do this after the cloud check, then upload as usual.
+  v2.21: Duty rate is kept per OT record (field "rate"). A new rate applies only to records added afterwards;
+         before rates change, older records (all years) are stamped with the previous rate. Keys unchanged.
+  v2.20: Deleting one OT record now asks first; Clear All / Reset dialogs name the year and "all months";
+         saving Leave/OT into a year other than the current one asks first; new-year notice that old data is kept;
+         reload no longer keeps stale employee fields / duty rates. No sync, backup or data-key change.
   v2.19: Overtime page — after any data reload (cloud login/sync, restore, first open on a new install) the history
          shows the current running month instead of "All Months"; bottom tab bar made smaller and more compact;
          Duty Type boxes (Overtime form) made smaller with colour tints; hajira-rate strip and
@@ -2631,7 +2641,7 @@ v2.12: 7-day cloud history in users/{uid}/history (needs matching Firestore rule
         <button class="btn cs-btn" onclick="cloudRestorePrev()" style="width:100%;padding:11px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>আগের data ফিরিয়ে আনুন</button>
       </div>
       <div id="cloudMsg" style="display:none;font-size:12px;font-weight:700;margin-top:10px;line-height:1.5;"></div>
-      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.19</div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.23</div>
     </div>
 
     <!-- Rescue Card (v2.11) -->
@@ -2905,14 +2915,21 @@ v2.12: 7-day cloud history in users/{uid}/history (needs matching Firestore rule
     return n;
   }
 
+  // v2.23: লগইন করা ফোনে আসল data বদলালে "অসিঙ্ক" চিহ্ন (Firebase লোড না হলেও)
+  function markUnsynced(k) {
+    try { if (/^lc_(emp|monthly|ot|leave|duty_rates)/.test(k) && _get.call(localStorage, 'sync_uid')) _set.call(localStorage, 'sync_dirty', '1'); } catch (e) {}
+  }
+
   // ---- Patch storage so every lc_* change is mirrored ----
   Storage.prototype.setItem = function (k, v) {
+    var before = this === localStorage ? _get.call(this, k) : null;
     _set.call(this, k, v);               // may throw (quota) — app's own try/catch still works
-    if (this === localStorage && isAppKey(k)) snapNow();
+    if (this === localStorage && isAppKey(k)) { if (before !== String(v)) markUnsynced(k); snapNow(); }
   };
   Storage.prototype.removeItem = function (k) {
+    var had = this === localStorage && _get.call(this, k) !== null;
     _rem.call(this, k);
-    if (this === localStorage && isAppKey(k)) snapNow();
+    if (this === localStorage && isAppKey(k)) { if (had) markUnsynced(k); snapNow(); }
   };
 
   // ---- 1) Synchronous repair at startup (before init()) ----
@@ -3173,11 +3190,11 @@ function saveEmpInfo() {
 function loadEmpInfo() {
   try {
     const d = JSON.parse(localStorage.getItem('lc_emp') || '{}');
-    if (d.company)    document.getElementById('companyName').value = d.company;
-    if (d.name)       document.getElementById('empName').value     = d.name;
-    if (d.card)       document.getElementById('cardNo').value      = d.card;
-    if (d.dept)       document.getElementById('deptName').value    = d.dept;
-    if (d.totalLeave) document.getElementById('totalLeave').value  = d.totalLeave;
+    document.getElementById('companyName').value = d.company || '';
+    document.getElementById('empName').value = d.name || '';
+    document.getElementById('cardNo').value = d.card || '';
+    document.getElementById('deptName').value = d.dept || '';
+    document.getElementById('totalLeave').value = d.totalLeave || '';
 
     updateGreeting();
     updateEmpHero();
@@ -3218,7 +3235,7 @@ function updateGreeting() {
 
 
 function clearAllLeave() {
-  showConfirm('সব Leave ডেটা মুছে ফেলবেন?', function() {
+  showConfirm(getActiveYear() + ' সালের সব Leave ডেটা মুছে ফেলবেন?', function() {
     const y = getActiveYear();
     localStorage.removeItem('lc_leave_' + y);
     localStorage.removeItem('lc_monthly_' + y);
@@ -3391,7 +3408,11 @@ function buildMonthGrid() {
 // Saves ONLY the given month's 3 leave values (annual / casual / medical)
 // without touching any other month's data. Triggered by the small Save button
 // in each month card header. Other months remain exactly as they were.
-function saveMonthlyMonth(m, btnEl) {
+function saveMonthlyMonth(m, btnEl, yearOk) {
+  if (yearOk !== true && isOtherYear()) {
+    showConfirm(otherYearMsg() + '\n' + m + ' ' + getActiveYear() + '-এর ডেটা বদলাবেন?', () => saveMonthlyMonth(m, btnEl, true));
+    return;
+  }
   const annualEl  = document.getElementById('ml-' + m + '-annual');
   const casualEl  = document.getElementById('ml-' + m + '-casual');
   const medicalEl = document.getElementById('ml-' + m + '-medical');
@@ -3441,7 +3462,7 @@ function saveMonthlyMonth(m, btnEl) {
 
 // ========== RESET LEAVE ==========
 function resetLeave() {
-  showConfirm('সব Leave ও Monthly ডেটা Reset করবেন?\n(Employee info অক্ষত থাকবে)', function() {
+  showConfirm(getActiveYear() + ' সালের সব Leave ও Monthly ডেটা Reset করবেন?\n(Employee info অক্ষত থাকবে)', function() {
     const y = getActiveYear();
     ['lc_leave_'+y,'lc_monthly_'+y].forEach(k => localStorage.removeItem(k));
     buildMonthGrid(); updateLeaveStats(); renderLeaveHist();
@@ -3643,9 +3664,16 @@ function putOTRecs(r) {
   }
 }
 
+function isOtherYear() { return getActiveYear() !== String(new Date().getFullYear()); }
+function otherYearMsg() { return 'এখন ' + new Date().getFullYear() + ' সাল, কিন্তু আপনি ' + getActiveYear() + ' সালে সেভ করছেন।'; }
+
 let _addOTLock = false;
-function addOT() {
+function addOT(yearOk) {
   if (_addOTLock) return;
+  if (yearOk !== true && isOtherYear()) {
+    showConfirm(otherYearMsg() + '\nতারিখ: ' + formatOTDate(document.getElementById('otDate').value) + '\nএভাবেই সেভ করবেন?', () => addOT(true));
+    return;
+  }
   _addOTLock = true;
 
   const month = document.getElementById('otMonth').value;
@@ -3711,7 +3739,7 @@ function addOT() {
     moduleNumbers.push(pendingMod);
   }
   const recs = getOTRecs();
-  recs.push({ id: Date.now(), month, date, shift: shifts[0], shifts, running: runnings[0], runnings, hours, dutyType: curDutyType, dutyNature: curDutyNature, dutyCount, ...(moduleNumbers.length > 0 && { moduleNumbers }) });
+  recs.push({ id: Date.now(), month, date, shift: shifts[0], shifts, running: runnings[0], runnings, hours, dutyType: curDutyType, ...(dutyRates[curDutyType] > 0 && { rate: dutyRates[curDutyType] }), dutyNature: curDutyNature, dutyCount, ...(moduleNumbers.length > 0 && { moduleNumbers }) });
 
   // BUG FIX v1.5: Check if save succeeded before clearing the form.
   // If storage is full, putOTRecs returns false — don't clear fields so user doesn't lose data.
@@ -3753,14 +3781,19 @@ function addOT() {
   setTimeout(() => { _addOTLock = false; }, 800);
 }
 
-function delOT(id) {
+function delOT(id, ok) {
+  if (ok !== true) {
+    const x = getOTRecs().find(r => r.id === id);
+    showConfirm((x ? formatOTDate(x.date) + ' • ' + fmtNum(x.hours) + 'h\n' : '') + 'এই রেকর্ডটি মুছবেন?', () => delOT(id, true));
+    return;
+  }
   putOTRecs(getOTRecs().filter(r => r.id !== id));
   updateOTStats(); renderOTHist(); calcDutyEarnings();
   toast('রেকর্ড মুছে গেছে');
 }
 
 function clearAllOT() {
-  showConfirm('সব Overtime রেকর্ড মুছে ফেলবেন?', function() {
+  showConfirm(getActiveYear() + ' সালের সব মাসের Overtime রেকর্ড মুছে ফেলবেন?', function() {
     putOTRecs([]);
     // Reset month filter so the empty state is not confusingly month-scoped
     activeOTMonth = null;
@@ -4059,7 +4092,7 @@ function renderOTHist() {
 }
 
 function resetOT() {
-  showConfirm('সব Overtime ডেটা Reset করবেন?', function() {
+  showConfirm(getActiveYear() + ' সালের সব মাসের Overtime ডেটা Reset করবেন?', function() {
     putOTRecs([]);
     activeOTMonth = null;
     resetOTShiftFilter();
@@ -4410,6 +4443,14 @@ function init() {
 // Critical: without this call, NO saved data loads and year badges/month grid are empty.
 init();
 
+// v2.20: নতুন/অন্য সাল হলে জানানো (শুধু পড়ে, কিছু লেখে না)
+setTimeout(function () {
+  const now = String(new Date().getFullYear()), y = getActiveYear();
+  const has = yr => !!(localStorage.getItem('lc_monthly_' + yr) || localStorage.getItem('lc_ot_' + yr));
+  if (y !== now) toast('আপনি এখন ' + y + ' সাল দেখছেন (চলতি সাল ' + now + ')', null, 5000);
+  else if (!has(y) && getAllSavedYears().some(has)) toast('আগের সালের ডেটা মোছেনি — Leave/Overtime পেজের সাল বাটনে পাবেন', null, 6000);
+}, 1800);
+
 // ========== DATA BACKUP / RESTORE (Clipboard-only) ==========
 
 // ── Copy all data to clipboard ──
@@ -4564,6 +4605,7 @@ function reloadAllData() {
   // setOTFilter() below already calls renderOTHist() internally,
   // so calling it here caused another double render (same issue fixed in init()).
   loadDutyState();
+  stampRates();
   renderShiftBadges();
   renderRunningBadges();
   // BUG FIX 7: Re-apply OT filter button visual state after restore.
@@ -4627,17 +4669,45 @@ function importFromPaste() {
     return;
   }
 
+  // v2.23: আসল data নেই বা নষ্ট backup হলে কিছু মোছা হবে না
+  let real = 0, broken = false;
+  Object.keys(backup).filter(k => k.startsWith('lc_')).forEach(k => {
+    const v = backup[k];
+    if (typeof v !== 'string') { broken = true; return; }
+    if (!/^lc_(emp|monthly|ot|leave|duty_rates)/.test(k)) return;
+    try {
+      const o = JSON.parse(v);
+      if (!o || typeof o !== 'object' || (/^lc_ot_/.test(k) && !Array.isArray(o))) broken = true;
+      else if (Object.keys(o).length) real++;
+    } catch (e) { broken = true; }
+  });
+  if (broken || !real) {
+    statusEl.style.display    = 'block';
+    statusEl.style.background = 'var(--danger-light)';
+    statusEl.style.color      = 'var(--danger)';
+    statusEl.textContent      = '❌ এই backup-এ data নেই বা নষ্ট। কিছু বদলানো হয়নি।';
+    return;
+  }
+
   showConfirm('Restore করলে বর্তমান সব data মুছে যাবে এবং backup এর data আসবে। নিশ্চিত?', function() {
     const keysToRemove = Object.keys(localStorage).filter(k => k && k.startsWith('lc_'));
+    const before = {};
+    keysToRemove.forEach(k => { before[k] = localStorage.getItem(k); });
     keysToRemove.forEach(k => localStorage.removeItem(k));
 
     let count = 0;
-    Object.keys(backup).forEach(k => {
-      if (k.startsWith('__')) return;
-      if (!k.startsWith('lc_')) return; // only restore app-owned keys
-      localStorage.setItem(k, backup[k]);
-      count++;
-    });
+    try {
+      Object.keys(backup).forEach(k => {
+        if (!k.startsWith('lc_')) return; // only restore app-owned keys
+        localStorage.setItem(k, backup[k]);
+        count++;
+      });
+    } catch (e) {
+      Object.keys(localStorage).filter(k => k.startsWith('lc_')).forEach(k => localStorage.removeItem(k));
+      Object.keys(before).forEach(k => localStorage.setItem(k, before[k]));
+      toast('Restore হয়নি! Storage ভরা। আগের data রাখা হয়েছে।');
+      return;
+    }
 
     statusEl.style.display    = 'block';
     statusEl.style.background = 'var(--success-light)';
@@ -4697,7 +4767,7 @@ function loadDutyState() {
   try {
     const rates = JSON.parse(localStorage.getItem('lc_duty_rates') || '{}');
     DUTY_KEYS.forEach(k => {
-      if (rates[k] !== undefined) dutyRates[k] = Number(rates[k]) || 0;
+      dutyRates[k] = Number(rates[k]) || 0;
       const inp = document.getElementById('rate-' + k);
       if (inp) {
         inp.value = dutyRates[k] || '';
@@ -4726,7 +4796,7 @@ function calcDutyEarnings() {
       // are not silently skipped in the earnings calculation.
       const k = r.dutyType || 'modul';
       const domVal = parseFloat(document.getElementById('rate-' + k)?.value);
-      const rate = (dutyRates[k] > 0) ? dutyRates[k] : ((!isNaN(domVal) && domVal > 0) ? domVal : 0);
+      const rate = (r.rate > 0) ? r.rate : (dutyRates[k] > 0) ? dutyRates[k] : ((!isNaN(domVal) && domVal > 0) ? domVal : 0);
       // Smart duty count: saved dutyCount takes priority; fall back to hours-based calculation
       const hours = Number(r.hours) || 0;
       const shiftCount = r.dutyCount
@@ -4740,10 +4810,35 @@ function calcDutyEarnings() {
   if (heroEl) heroEl.textContent = '৳ ' + total.toLocaleString('en-IN');
 }
 
+/* ---------- v2.21: রেট বদলের আগে পুরনো রেকর্ডে আগের রেট বসানো (সব সাল) ---------- */
+function freezeOldRates(oldRates) {
+  try {
+    Object.keys(localStorage).filter(key => /^lc_ot_\d{4}$/.test(key)).forEach(key => {
+      let recs;
+      try { recs = JSON.parse(localStorage.getItem(key)); } catch (e) { return; }
+      if (!Array.isArray(recs)) return;
+      let changed = false;
+      recs.forEach(r => {
+        const old = oldRates[r.dutyType || 'modul'];
+        if (!(r.rate > 0) && old > 0) { r.rate = old; changed = true; }
+      });
+      if (changed) localStorage.setItem(key, JSON.stringify(recs));
+    });
+    return true;
+  } catch (e) { return false; }
+}
+
+// v2.22: যে রেকর্ডে রেট লেখা নেই, তাতে চলতি রেট বসানো
+function stampRates() { freezeOldRates(dutyRates); }
+
 /* ---------- SINGLE TOGGLE FOR ALL RATES ---------- */
 let allRateEditMode = false;
 
 function toggleAllRates() {
+  if (allRateEditMode) {   // সেভ করার ঠিক আগে
+    const changed = DUTY_KEYS.some(k => (parseFloat(document.getElementById('rate-' + k)?.value) || 0) !== dutyRates[k]);
+    if (changed && !freezeOldRates(dutyRates)) { toast('রেট সেভ হয়নি! Storage ভরা আছে।'); return; }
+  }
   allRateEditMode = !allRateEditMode;
   const btn = document.getElementById('allRateEditBtn');
 
@@ -4766,6 +4861,7 @@ function toggleAllRates() {
 
   if (!allRateEditMode) {
     saveDutyState();
+    stampRates();
     calcDutyEarnings();
     toast('Rates সেভ হয়েছে ✅');
   } else {
@@ -4800,6 +4896,7 @@ function initDutyCalc() {
 
 // initDutyCalc() runs AFTER init() (which was called above) — correct order
 initDutyCalc();
+if (!localStorage.getItem('sync_uid')) stampRates();   // লগইন থাকলে ক্লাউড যাচাইয়ের পরে হবে
 </script>
 
 <script>
@@ -5172,7 +5269,11 @@ if (!configured || fbLoadFailed) {
     if (choice === 'cloud') { applyRemote(remote); status('✅ ক্লাউডের data লোড হয়েছে'); }
     else { stash(remote.data, remote.updatedAt); ready = true; conflictOpen = false; rawSet.call(localStorage, K_DIRTY, '1'); seq++; await upload(true); }
     ready = true; conflictOpen = false;
+    stampAfterSync();
   }
+
+  // v2.22: ক্লাউড যাচাই শেষ হলে তবেই রেট বসাও (স্বাভাবিক সিঙ্কেই আপলোড হবে)
+  function stampAfterSync() { if (ready && !conflictOpen && typeof window.stampRates === 'function') window.stampRates(); }
 
   // v2.11: ক্যাশ থেকে আসা "ডকুমেন্ট নেই" মানে ক্লাউড খালি নয় — হয়তো সংযোগ হয়নি। সার্ভারকে সরাসরি জিজ্ঞেস করো।
   async function verifyServer() {
@@ -5184,6 +5285,7 @@ if (!configured || fbLoadFailed) {
       if (!user || user.uid !== uid0) return;
       serverOK = true; clearTimeout(slowTimer);
       processSnap(snap);
+      stampAfterSync();
     } catch (e) {
       console.warn('server check failed', e && e.code);
       if (e && e.code === 'permission-denied') msg('❌ ক্লাউড data পড়ার অনুমতি নেই (permission-denied)। Firebase Rules দেখুন।', false);
@@ -5292,6 +5394,7 @@ if (!configured || fbLoadFailed) {
       if (!serverOK && snap.metadata.fromCache) { verifyServer(); return; }   // v2.11: ক্যাশের উত্তর বিশ্বাস নয়
       if (!snap.metadata.fromCache) serverOK = true;
       processSnap(snap);
+      stampAfterSync();
     }, err => {
       console.error(err);
       status('⚠️ ক্লাউডের সাথে সংযোগ হয়নি (' + (err.code || 'error') + ')');
@@ -5359,7 +5462,8 @@ if (!configured || fbLoadFailed) {
   window.cloudLogout = async function () {
     if (!confirm('লগআউট করবেন? এই ফোনের data ফোনেই থাকবে।')) return;
     clearTimeout(timer);
-    if (isDirty()) await upload();
+    if (isDirty()) await Promise.race([upload(), new Promise(res => setTimeout(res, 8000))]);
+    if (isDirty() && !confirm('কিছু বদল এখনো ক্লাউডে যায়নি (নেট দেখুন)। data ফোনে থাকবে। তবুও লগআউট করবেন?')) return;
     await signOut(auth); rawRemove.call(localStorage, K_UID);
     msg('লগআউট হয়েছে।', true);
   };
