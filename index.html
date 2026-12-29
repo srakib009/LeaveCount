@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- 
-  Leave Count Application v2.23
+  Leave Count Application v2.24
+  v2.24: Overtime History shows each record's duty rate (display only).
   v2.23: (1) Restore refuses a backup with no real data or damaged data, and rolls back if writing fails.
          (2) Logout no longer hangs offline; warns if changes are not in the cloud yet.
          (3) Signed-in phone marks unsynced changes even if the Firebase library did not load.
@@ -2641,7 +2642,7 @@ v2.12: 7-day cloud history in users/{uid}/history (needs matching Firestore rule
         <button class="btn cs-btn" onclick="cloudRestorePrev()" style="width:100%;padding:11px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>আগের data ফিরিয়ে আনুন</button>
       </div>
       <div id="cloudMsg" style="display:none;font-size:12px;font-weight:700;margin-top:10px;line-height:1.5;"></div>
-      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.23</div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.24</div>
     </div>
 
     <!-- Rescue Card (v2.11) -->
@@ -3981,6 +3982,15 @@ function renderOTNatureLabel(r) {
   return `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">${natureLbl}${dblLbl}${countLbl ? '<div>' + countLbl + '</div>' : ''}</div>`;
 }
 
+// v2.24: রেকর্ডের রেট দেখানো (শুধু প্রদর্শন; হিসাব calcDutyEarnings-এর মতোই)
+function rateTag(r) {
+  const rate = r.rate > 0 ? r.rate : (dutyRates && dutyRates[r.dutyType || 'modul'] || 0);
+  const hours = Number(r.hours) || 0;
+  const n = r.dutyCount || (hours > 8 ? Math.ceil(hours / 8) : (Array.isArray(r.runnings) ? r.runnings.length : 1));
+  const txt = rate > 0 ? 'রেট ৳' + Number(rate).toLocaleString('en-IN') + (n > 1 ? ' × ' + n : '') : 'রেট নেই';
+  return '<span style="font-size:11px;font-weight:800;color:var(--text);border:1.5px solid var(--border);border-radius:9px;padding:4px 8px;white-space:nowrap;">' + txt + '</span>';
+}
+
 function renderOTHist() {
   updateOTCounts();
   const allRecs = getOTRecs();
@@ -4072,7 +4082,7 @@ function renderOTHist() {
         <div class="hist-info">
           <div class="hist-main">${formatOTDate(r.date)}</div>
           <div class="hist-sub">
-            <div style="display:flex;flex-direction:row;flex-wrap:nowrap;gap:4px;align-items:flex-start;">${shiftChips}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:space-between;"><div style="display:flex;gap:4px;align-items:flex-start;">${shiftChips}</div>${rateTag(r)}</div>
             <div>${dutyChip}</div>
             ${moduleDisplay}
           </div>
@@ -4733,7 +4743,7 @@ const DUTY_NAMES = { modul: 'Modul Man', cbc: 'CBC Filler', extra: 'Extra Others
 const DUTY_COLORS = { modul: '#1a56db', cbc: '#7c3aed', extra: '#d97706', skell: '#65a30d', blank: '#db2777', qad: '#0891b2' };
 
 // State: rates only (counts come from OT records)
-let dutyRates    = { modul: 0, cbc: 0, extra: 0, skell: 0, blank: 0, qad: 0 };
+var dutyRates    = { modul: 0, cbc: 0, extra: 0, skell: 0, blank: 0, qad: 0 };
 let rateEditMode = { modul: true, cbc: true, extra: true, skell: true, blank: true, qad: true };
 let curDutyType  = null; // selected in OT form (null = nothing selected until user picks)
 
@@ -4863,6 +4873,7 @@ function toggleAllRates() {
     saveDutyState();
     stampRates();
     calcDutyEarnings();
+    renderOTHist();
     toast('Rates সেভ হয়েছে ✅');
   } else {
     // Focus first input
