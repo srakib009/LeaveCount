@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <!-- 
-  Leave Count Application v2.24
+  Leave Count Application v2.26
+  v2.26: Small screens keep the history icon; hours and rate move to a bottom row.
+  v2.25: Compact Overtime History card; duty rate moved to the bottom-right (look only).
   v2.24: Overtime History shows each record's duty rate (display only).
   v2.23: (1) Restore refuses a backup with no real data or damaged data, and rolls back if writing fails.
          (2) Logout no longer hangs offline; warns if changes are not in the cloud yet.
@@ -2642,7 +2644,7 @@ v2.12: 7-day cloud history in users/{uid}/history (needs matching Firestore rule
         <button class="btn cs-btn" onclick="cloudRestorePrev()" style="width:100%;padding:11px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>আগের data ফিরিয়ে আনুন</button>
       </div>
       <div id="cloudMsg" style="display:none;font-size:12px;font-weight:700;margin-top:10px;line-height:1.5;"></div>
-      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.24</div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.26</div>
     </div>
 
     <!-- Rescue Card (v2.11) -->
@@ -3988,7 +3990,7 @@ function rateTag(r) {
   const hours = Number(r.hours) || 0;
   const n = r.dutyCount || (hours > 8 ? Math.ceil(hours / 8) : (Array.isArray(r.runnings) ? r.runnings.length : 1));
   const txt = rate > 0 ? 'রেট ৳' + Number(rate).toLocaleString('en-IN') + (n > 1 ? ' × ' + n : '') : 'রেট নেই';
-  return '<span style="font-size:11px;font-weight:800;color:var(--text);border:1.5px solid var(--border);border-radius:9px;padding:4px 8px;white-space:nowrap;">' + txt + '</span>';
+  return '<span class="ot-rate">' + txt + '</span>';
 }
 
 function renderOTHist() {
@@ -4048,7 +4050,7 @@ function renderOTHist() {
       const rn = runList[i];
       const rc = rn ? (runStyle[rn] || runStyle.morning) : null;
       const runChip = rc ? `<span class="chip" style="background:${rc.bg};color:${rc.color};">${cap(rn)}</span>` : '';
-      return `<span style="display:inline-flex;flex-direction:column;align-items:flex-start;gap:3px;margin-right:6px;">
+      return `<span style="display:inline-flex;align-items:center;gap:3px;margin-right:3px;">
         <span class="chip" style="background:${sc2.bg};color:${sc2.color};">${cap(sh)}</span>
         ${runChip}
       </span>`;
@@ -4082,7 +4084,7 @@ function renderOTHist() {
         <div class="hist-info">
           <div class="hist-main">${formatOTDate(r.date)}</div>
           <div class="hist-sub">
-            <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:space-between;"><div style="display:flex;gap:4px;align-items:flex-start;">${shiftChips}</div>${rateTag(r)}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><div style="display:flex;flex-wrap:wrap;gap:4px;">${shiftChips}</div></div>
             <div>${dutyChip}</div>
             ${moduleDisplay}
           </div>
@@ -4090,6 +4092,7 @@ function renderOTHist() {
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
           <div class="hist-value" style="color:var(--success);">${fmtNum(r.hours)}h</div>
           ${renderOTNatureLabel(r)}
+          ${rateTag(r)}
         </div>
         <button class="del-btn" onclick="delOT(${r.id})">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -5787,6 +5790,24 @@ button, .nav-card, .splash-cards button { -webkit-tap-highlight-color: transpare
 #contact .cp-row .cp-link i svg { width: 24px; height: 24px; }
 #contact .cp-row .cp-link b { font-size: 12px; font-weight: 800; letter-spacing: 0.2px; }
 #contact .cp-foot { margin-top: 16px; font-size: 11.5px; color: #94a3b8; text-align: center; }
+</style>
+
+<style id="ui225">
+/* v2.25: compact Overtime History cards */
+#otHist .hist-item { padding: 9px 9px 9px 11px; gap: 9px; margin-bottom: 8px; border-radius: 16px; position: relative; overflow: hidden; contain-intrinsic-size: 84px; box-shadow: 0 4px 12px rgba(40,60,160,0.09); }
+#otHist .hist-item::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(#3b82f6, #7c3aed); }
+#otHist .hist-icon { width: 32px; height: 32px; border-radius: 11px; }
+#otHist .hist-icon svg { width: 16px; height: 16px; }
+#otHist .hist-main { font-size: 13px; font-weight: 900; }
+#otHist .hist-sub { gap: 3px; margin-top: 4px; }
+#otHist .hist-value { font-size: 17px; line-height: 1.1; }
+#otHist .del-btn { width: 28px; height: 28px; border-radius: 9px; }
+#otHist .ot-rate { margin-top: 2px; padding: 3px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 900; white-space: nowrap; color: #fff; background: linear-gradient(135deg, #1d4ed8, #6d3df0); box-shadow: 0 3px 8px rgba(79,70,229,0.3); }
+#otHist .hist-sub .chip { align-self: flex-start; max-width: 100%; white-space: normal; }
+@media (max-width: 360px) {
+  #otHist .hist-item { flex-wrap: wrap; row-gap: 6px; }
+  #otHist .hist-item > div:nth-child(3) { order: 5; flex: 0 0 100%; flex-direction: row !important; align-items: center !important; justify-content: space-between; }
+}
 </style>
 
 <script id="ui218js">
