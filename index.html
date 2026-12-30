@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <!-- 
-  Leave Count Application v2.26
+  Leave Count Application v2.32
+  v2.32: Welcome screen shows on every launch again (new design kept).
+  v2.31: Welcome screen redesign; it now shows only on first launch (flag ui_welcomed, not synced).
+  v2.30: Home screen redesign (CSS only, scoped to Home); footer no longer sits under the tab bar.
+  v2.29: When online, year and dates come from the server time, so a wrong phone date is corrected silently.
+         Offline the phone date is used. No data or sync logic touched.
+  v2.28: "New Year" buttons hidden (the year now changes automatically). Look only.
+  v2.27: The active year follows the phone's date automatically. An older year chosen from the year button is
+         viewed only until the app is closed or the year changes. No data is written or removed by this.
   v2.26: Small screens keep the history icon; hours and rate move to a bottom row.
   v2.25: Compact Overtime History card; duty rate moved to the bottom-right (look only).
   v2.24: Overtime History shows each record's duty rate (display only).
@@ -1918,7 +1926,7 @@ v2.12: 7-day cloud history in users/{uid}/history (needs matching Firestore rule
         <line x1="8" y1="18" x2="12" y2="18"/>
       </svg>
     </div>
-    <div class="splash-salam" lang="bn"><span>আসসালামু আলাইকুম</span></div>
+    <div class="splash-salam"><span lang="ar" dir="rtl">السلام عليكم</span><small lang="bn">আসসালামু আলাইকুম</small></div>
     <div class="splash-welcome">Welcome To</div>
     <div class="splash-title">Leave Count
       <span>Application</span>
@@ -2644,7 +2652,7 @@ v2.12: 7-day cloud history in users/{uid}/history (needs matching Firestore rule
         <button class="btn cs-btn" onclick="cloudRestorePrev()" style="width:100%;padding:11px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>আগের data ফিরিয়ে আনুন</button>
       </div>
       <div id="cloudMsg" style="display:none;font-size:12px;font-weight:700;margin-top:10px;line-height:1.5;"></div>
-      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.26</div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.32</div>
     </div>
 
     <!-- Rescue Card (v2.11) -->
@@ -3667,8 +3675,8 @@ function putOTRecs(r) {
   }
 }
 
-function isOtherYear() { return getActiveYear() !== String(new Date().getFullYear()); }
-function otherYearMsg() { return 'এখন ' + new Date().getFullYear() + ' সাল, কিন্তু আপনি ' + getActiveYear() + ' সালে সেভ করছেন।'; }
+function isOtherYear() { return getActiveYear() !== String(lcNow().getFullYear()); }
+function otherYearMsg() { return 'এখন ' + lcNow().getFullYear() + ' সাল, কিন্তু আপনি ' + getActiveYear() + ' সালে সেভ করছেন।'; }
 
 let _addOTLock = false;
 function addOT(yearOk) {
@@ -4172,6 +4180,7 @@ function closeYearPicker() {
 }
 
 function switchYear(y) {
+  viewYear = y;
   localStorage.setItem('lc_active_year', y);
   closeYearPicker();
   // Reset month filter — different year has different records
@@ -4210,8 +4219,48 @@ function showNewYearConfirm() {
 
 // ========== YEAR SYSTEM ==========
 function getActiveYear() {
-  return localStorage.getItem('lc_active_year') || new Date().getFullYear().toString();
+  return viewYear || String(lcNow().getFullYear());
 }
+var viewYear = null;   // সাল বাটন থেকে বেছে নেওয়া সাল (শুধু এই সেশনের জন্য)
+var seenYear = new Date().getFullYear();
+var netOffset = 0;   // সার্ভারের সময় - ফোনের সময়
+function lcNow() { return new Date(Date.now() + (netOffset || 0)); }
+function refreshForDate() {
+  seenYear = lcNow().getFullYear(); viewYear = null;
+  updateYearBadges(); buildMonthGrid(); updateLeaveStats(); renderLeaveHist();
+  resetOTShiftFilter();
+  setOTMonth(MONTHS[lcNow().getMonth()]);
+  const d = document.getElementById('otDate');
+  if (d) { d.min = seenYear + '-01-01'; d.max = seenYear + '-12-31'; }
+  setOTToday(); updateClock();
+  if (window.renderHomeSummary) window.renderHomeSummary();
+}
+// v2.29: নেট থাকলে নিজের সাইটের সার্ভার থেকে সময় নেওয়া (শুধু মেমোরিতে, কিছু সেভ হয় না)
+async function syncNetTime() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  try {
+    const t0 = Date.now();
+    const res = await fetch('index.html?t=' + t0, { method: 'HEAD', cache: 'no-store' });
+    const server = Date.parse(res.headers.get('date'));
+    if (!res.ok || !server) return;
+    const off = server - (t0 + Date.now()) / 2;
+    const before = lcNow().toDateString();
+    netOffset = Math.abs(off) > 120000 ? off : 0;
+    if (lcNow().toDateString() !== before) refreshForDate();
+  } catch (e) {}
+}
+// v2.27: অ্যাপ খোলা থাকতে সাল বদলালে স্ক্রিন নিজে নতুন সালে যায়
+function checkNewYear() {
+  const now = lcNow().getFullYear();
+  if (now === seenYear) return;
+  refreshForDate();
+  toast(now + ' সাল শুরু হয়েছে ✅ আগের সালের ডেটা সাল বাটনে পাবেন', null, 6000);
+}
+setInterval(checkNewYear, 1000);
+window.addEventListener('online', syncNetTime);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNetTime(); });
+setTimeout(syncNetTime, 300);
+document.addEventListener('visibilitychange', checkNewYear);
 
 // ========== STORAGE AVAILABILITY CHECK ==========
 function isStorageAvailable() {
@@ -4249,6 +4298,7 @@ function startNewYear() {
   const curYear  = getActiveYear();
   const nextYear = (parseInt(curYear) + 1).toString();
   showConfirm(curYear + ' সালের সব ডেটা সেভ থাকবে।\n' + nextYear + ' সাল শুরু করবেন?', function() {
+    viewYear = nextYear;
     localStorage.setItem('lc_active_year', nextYear);
     // Reset month filter — new year starts fresh
     activeOTMonth = null;
@@ -4330,7 +4380,7 @@ function syncOTDateToMonth() {
 // (e.g. active year 2025 + today Mar 31 but Feb only has 28 days in 2025),
 // the day is clamped to the month's actual maximum.
 function setOTToday() {
-  const now        = new Date();                         // device local time
+  const now        = lcNow();                            // network-corrected local time
   const monthIdx   = now.getMonth();                     // 0-based (0=Jan … 11=Dec)
   const dayOfMonth = now.getDate();                      // 1–31 (local)
   const activeYear = parseInt(getActiveYear(), 10);      // may differ from current year
@@ -4386,7 +4436,7 @@ function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'
 
 // ========== LIVE CLOCK ==========
 function updateClock() {
-  const now = new Date();
+  const now = lcNow();
   const pad = n => String(n).padStart(2, '0');
   let h = now.getHours();
   const ampm = h >= 12 ? 'PM' : 'AM';
@@ -4435,7 +4485,7 @@ function init() {
   // Default Overtime History view to the current running month instead of "All Months".
   // Set this BEFORE setOTFilter(null) (which already triggers the one renderOTHist()
   // call below) so we don't cause a second/duplicate render at startup.
-  const _curOTMonth = MONTHS[new Date().getMonth()];
+  const _curOTMonth = MONTHS[lcNow().getMonth()];
   activeOTMonth = _curOTMonth;
   document.querySelectorAll('.ot-month-chip:not(.clear-chip)').forEach(chip => {
     chip.classList.toggle('selected', chip.textContent.trim() === _curOTMonth.slice(0, 3));
@@ -4458,7 +4508,7 @@ init();
 
 // v2.20: নতুন/অন্য সাল হলে জানানো (শুধু পড়ে, কিছু লেখে না)
 setTimeout(function () {
-  const now = String(new Date().getFullYear()), y = getActiveYear();
+  const now = String(lcNow().getFullYear()), y = getActiveYear();
   const has = yr => !!(localStorage.getItem('lc_monthly_' + yr) || localStorage.getItem('lc_ot_' + yr));
   if (y !== now) toast('আপনি এখন ' + y + ' সাল দেখছেন (চলতি সাল ' + now + ')', null, 5000);
   else if (!has(y) && getAllSavedYears().some(has)) toast('আগের সালের ডেটা মোছেনি — Leave/Overtime পেজের সাল বাটনে পাবেন', null, 6000);
@@ -4601,7 +4651,7 @@ function reloadAllData() {
   // v2.19: after a data reload (cloud login/sync, restore, first open on a new install) show the
   // current running month — same default as app start — instead of "All Months".
   // The month chip list still lets the user pick another month or clear it.
-  const _rlMonth = MONTHS[new Date().getMonth()];
+  const _rlMonth = MONTHS[lcNow().getMonth()];
   activeOTMonth = _rlMonth;
   resetOTShiftFilter();
   document.querySelectorAll('.ot-month-chip:not(.clear-chip)').forEach(c => {
@@ -5810,6 +5860,82 @@ button, .nav-card, .splash-cards button { -webkit-tap-highlight-color: transpare
 }
 </style>
 
+<style id="ui228">
+/* v2.28: year follows the date, so manual new-year buttons are hidden */
+button[onclick="startNewYear()"], button[onclick="showNewYearConfirm()"] { display: none !important; }
+</style>
+
+<style id="ui230">
+/* ===== v2.30 Home only ===== */
+#home{--hb:linear-gradient(180deg,#eef2fb,#eceefa 55%,#f2eef9);--hc:rgba(255,255,255,.88);--hl:rgba(100,116,160,.14);--hs:0 6px 18px rgba(40,55,110,.08);background:var(--hb)!important}
+[data-theme=dark] #home{--hb:linear-gradient(180deg,#0c1222,#111a30 60%,#17142b);--hc:rgba(30,41,59,.82);--hl:rgba(148,163,184,.16);--hs:0 8px 20px rgba(0,0,0,.28)}
+[data-theme=glass] #home{--hb:linear-gradient(165deg,#d3e2f4,#c3d0ec 50%,#d3caef);--hc:rgba(255,255,255,.52);--hl:rgba(255,255,255,.75);--hs:0 8px 22px rgba(70,95,160,.13),inset 0 1px 0 rgba(255,255,255,.7)}
+
+#home .home-header{gap:12px;padding:18px 18px 16px;border-radius:0 0 28px 28px;box-shadow:0 8px 22px rgba(30,40,110,.18)}
+#home .home-header[data-sky=morning]{--sky:linear-gradient(155deg,#27407f,#5c5fae 60%,#a8789f)}
+#home .home-header[data-sky=day]{--sky:linear-gradient(155deg,#1d3f8f,#2f66bd 65%,#4a8fb8)}
+#home .home-header[data-sky=evening]{--sky:linear-gradient(155deg,#262458,#5a3f80 62%,#9b627a)}
+#home .home-header::before{top:20px;right:22px;width:34px;height:34px;box-shadow:0 0 0 8px rgba(255,236,180,.10)}
+#home .home-header::after{opacity:.3}
+#home .home-greeting{font-size:13px;font-weight:600;margin:0 48px 4px 0;opacity:.85}
+#home .home-title{font-size:30px;letter-spacing:-.6px;text-shadow:none}
+#home .home-subtitle{font-size:12.5px;margin-top:3px;opacity:.75}
+#home .home-clock-card{padding:9px 12px;border-radius:16px;gap:10px;background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.2);box-shadow:none}
+#home .home-clock-ico{display:flex;width:30px;height:30px;border-radius:10px;align-items:center;justify-content:center}
+#home .home-clock-ico svg{width:18px;height:18px}
+#home #clockTime{font-size:19px;font-weight:800;letter-spacing:.3px}
+#home #clockDate{font-size:12px;margin:0}
+
+#home .home-summary,#home .nav-card,#home .theme-card{background:var(--hc)!important;border:1px solid var(--hl)!important;box-shadow:var(--hs)!important;backdrop-filter:none!important}
+#home .home-summary{margin:12px 14px;padding:14px;border-radius:22px}
+#home .hs-main{flex-wrap:wrap;gap:12px}
+#home .hs-illus{display:block;filter:none;width:42px}
+#home .hs-illus svg{width:42px;height:42px}
+#home .hs-total{display:flex;justify-content:space-between;align-items:center;border:0;padding:0}
+#home .hs-label{font-size:13px}
+#home .hs-big{margin:0}
+#home .hs-big span{font-size:32px}
+#home .hs-types{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#home .hs-type{border:0;border-radius:14px;padding:8px 4px;background:rgba(100,116,170,.09)}
+#home .hs-tl{font-size:11px}
+#home .hs-tv{font-size:20px;margin:1px 0 0;padding:0}
+#home .hs-tv::after{display:none}
+#home .hs-bar{height:6px}
+#home .hs-foot-txt{font-size:11.5px}
+
+#home .home-cards{padding:0 14px}
+#home .nav-card{min-height:82px;padding:13px 14px;margin-bottom:10px;border-radius:20px;gap:13px;transition:transform .16s ease}
+#home .nav-card::after{display:none}
+#home .nav-card:active{transform:scale(.975)}
+#home .nav-card-icon{width:48px;height:48px;border-radius:15px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 10px rgba(30,41,90,.16)!important}
+#home .nav-card-icon svg{width:23px;height:23px}
+#home .nav-card-text{flex:1}
+#home .nav-card-text h3{font-size:15.5px;font-weight:800;margin-bottom:3px}
+#home .nav-card-text p{font-size:12px;line-height:1.4}
+#home .nav-card-chevron{width:28px;height:28px}
+
+#home .theme-card{margin:2px 14px 0;padding:10px 12px;border-radius:20px;gap:10px;flex-wrap:wrap}
+#home .theme-label{flex:0 0 auto;gap:0}
+#home .theme-ico,#home .theme-label-txt small{display:none}
+#home .theme-label-txt b{font-size:13.5px;font-weight:800}
+#home .theme-seg{flex:1 1 230px;width:auto;margin:0;gap:2px;padding:3px;background:rgba(100,116,170,.10);border-color:var(--hl)}
+#home .seg-btn{flex:1;justify-content:center;padding:7px 6px;font-size:11.5px;border-width:1px!important}
+body[data-theme] #home .seg-btn::after{display:none}
+body[data-theme=light] #btn-theme-light,body[data-theme=dark] #btn-theme-dark,body[data-theme=glass] #btn-theme-glass{box-shadow:0 3px 10px rgba(79,70,229,.3)!important;animation:segPop .28s ease}
+@keyframes segPop{from{transform:scale(.92)}}
+
+#home .home-footer{background:none;border-radius:0;color:var(--text-secondary);padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 90px)}
+#home .home-footer::before{display:none}
+#home .hf-dev{font-size:12.5px}
+#home .hf-meta{margin-top:4px;font-size:11.5px}
+
+body[data-page=home] .tabbar{height:60px;border-radius:22px;width:min(calc(100vw - 32px),380px);background:rgba(255,255,255,.93);border:1px solid rgba(100,116,160,.16);box-shadow:0 10px 26px rgba(30,41,90,.18)}
+body[data-page=home][data-theme=dark] .tabbar{background:rgba(24,33,52,.96);border-color:rgba(148,163,184,.18)}
+body[data-page=home][data-theme=glass] .tabbar{background:rgba(255,255,255,.95);border-color:#fff}
+body[data-page=home] .tab-ind{border-radius:17px;box-shadow:0 4px 12px rgba(79,70,229,.28)}
+@media (prefers-reduced-motion:reduce){#home .seg-btn{animation:none!important}}
+</style>
+
 <script id="ui218js">
 (function () {
   var reduced = false; try { reduced = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
@@ -5913,5 +6039,28 @@ button, .nav-card, .splash-cards button { -webkit-tap-highlight-color: transpare
   } catch (e) {}
 })();
 </script>
+<style id="ui231">
+/* ===== v2.31 Welcome screen ===== */
+#splash{justify-content:flex-start;overflow-y:auto;overflow-x:hidden;padding:env(safe-area-inset-top,0px) 24px env(safe-area-inset-bottom,0px);background:radial-gradient(90% 50% at 50% 12%,rgba(139,92,246,.34),transparent 70%),radial-gradient(80% 40% at 90% 100%,rgba(56,130,246,.22),transparent 70%),linear-gradient(165deg,#141a4d,#24388f 48%,#43308a)!important}
+#splash::before,#splash::after{display:none}
+#splash .splash-inner{margin:auto 0;padding:3vh 0;width:100%;max-width:360px;flex-shrink:0}
+#splash .splash-inner>*{animation-fill-mode:backwards}
+#splash .splash-logo{width:clamp(72px,12vh,92px);height:clamp(72px,12vh,92px);border-radius:28%;margin:0 0 3vh;background:linear-gradient(145deg,#5b82f5,#7c5ce8);border:1px solid rgba(255,255,255,.3);box-shadow:0 12px 30px rgba(99,102,241,.4),inset 0 1px 0 rgba(255,255,255,.35)}
+#splash .splash-logo::after{inset:-10px;border-radius:32%;border:1px solid rgba(255,255,255,.14);animation:none}
+#splash .splash-salam{margin:0 0 2.6vh}
+#splash .splash-salam span{font-family:"Noto Naskh Arabic","Noto Sans Arabic",serif;font-size:clamp(26px,7.4vw,30px);font-weight:700;line-height:1.6;padding:0 4px;background:linear-gradient(180deg,#fff0bd,#e9bd5b);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:none;animation:none}
+#splash .splash-salam small{display:block;font-size:13px;color:#f3d998;margin-top:0}
+#splash .splash-salam::after{width:72px;height:1px;margin-top:8px}
+#splash .splash-welcome{font-size:11.5px;letter-spacing:3.5px;color:rgba(255,255,255,.72);margin-bottom:6px}
+#splash .splash-title{font-size:clamp(34px,11vw,44px);letter-spacing:-1.2px;margin-bottom:2px}
+#splash .splash-title span{font-size:18px;font-weight:500;letter-spacing:.5px;color:rgba(255,255,255,.68);margin-top:4px}
+#splash .splash-tagline{font-size:13px;color:rgba(255,255,255,.74);margin:8px 0 3.6vh}
+#splash .splash-cards{top:0;margin:0 0 4vh;gap:10px;padding:0}
+#splash .splash-cards button{padding:14px 4px 12px;gap:9px;border-radius:20px;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);backdrop-filter:none;box-shadow:0 8px 20px rgba(8,12,50,.22),inset 0 1px 0 rgba(255,255,255,.16)}
+#splash .splash-cards i{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.16);box-shadow:none;color:var(--g)}
+#splash .sc-l{--g:#a9c7ff}#splash .sc-o{--g:#ffd791}#splash .sc-b{--g:#93ecd2}
+#splash .splash-btn{width:100%;max-width:280px;min-width:0;padding:16px;background:linear-gradient(100deg,#3f7df0,#7c5ce8 55%,#b255c4);border:1px solid rgba(255,255,255,.22);box-shadow:0 10px 24px rgba(92,70,200,.42),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .16s ease,box-shadow .16s ease}
+#splash .splash-btn:active{transform:scale(.96);box-shadow:0 4px 12px rgba(92,70,200,.4)}
+</style>
 </body>
 </html>
