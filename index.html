@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <!-- 
-  Leave Count Application v2.41
+  Leave Count Application v2.43
+  v2.43: Backup page - 'search on phone' now shows that it finished (time stamp, flash, toast). Rescue code unchanged.
+  v2.42: Home header sun/moon replaced by an SVG sky scene (sunrise, day, sunset, night). Look only.
   v2.41: Fix - sync status text was hard to read on the Backup account card (Glass theme).
   v2.40: Bolder Backup page look: account hero, coloured icon tiles, tile buttons (CSS only).
   v2.39: Backup & Restore page redesign (CSS only, scoped to #dataio). No script or markup logic change.
@@ -1949,6 +1951,7 @@ v2.12: 7-day cloud history in users/{uid}/history (needs matching Firestore rule
 <!-- ======== HOME ======== -->
 <div id="home" class="page">
   <div class="home-header">
+    <svg class="sky-scene" viewBox="0 0 130 92" aria-hidden="true" focusable="false"><defs><radialGradient id="skCw"><stop offset="0" stop-color="#fff" stop-opacity="0.75"/><stop offset="0.6" stop-color="#fff" stop-opacity="0.45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="skCm"><stop offset="0" stop-color="#ffe3c4" stop-opacity="0.7"/><stop offset="0.6" stop-color="#f6b8a0" stop-opacity="0.4"/><stop offset="1" stop-color="#f6b8a0" stop-opacity="0"/></radialGradient><radialGradient id="skCe"><stop offset="0" stop-color="#ffb08a" stop-opacity="0.75"/><stop offset="0.6" stop-color="#d9709c" stop-opacity="0.45"/><stop offset="1" stop-color="#8d5bb0" stop-opacity="0"/></radialGradient><radialGradient id="skCn"><stop offset="0" stop-color="#aab8ee" stop-opacity="0.38"/><stop offset="0.6" stop-color="#7f90cf" stop-opacity="0.22"/><stop offset="1" stop-color="#7f90cf" stop-opacity="0"/></radialGradient><radialGradient id="skHm"><stop offset="0" stop-color="#ffd28a" stop-opacity="0.6"/><stop offset="0.5" stop-color="#ffab76" stop-opacity="0.25"/><stop offset="1" stop-color="#ffab76" stop-opacity="0"/></radialGradient><radialGradient id="skHd"><stop offset="0" stop-color="#fff3c4" stop-opacity="0.55"/><stop offset="0.5" stop-color="#ffe69a" stop-opacity="0.18"/><stop offset="1" stop-color="#ffe69a" stop-opacity="0"/></radialGradient><radialGradient id="skHe"><stop offset="0" stop-color="#ff9a4d" stop-opacity="0.65"/><stop offset="0.5" stop-color="#f0608a" stop-opacity="0.28"/><stop offset="1" stop-color="#9c4fb0" stop-opacity="0"/></radialGradient><radialGradient id="skHn"><stop offset="0" stop-color="#dfe6ff" stop-opacity="0.38"/><stop offset="0.5" stop-color="#b9c6ff" stop-opacity="0.12"/><stop offset="1" stop-color="#b9c6ff" stop-opacity="0"/></radialGradient><radialGradient id="skSm"><stop offset="0" stop-color="#fffef6" stop-opacity="1"/><stop offset="0.55" stop-color="#ffe8a8" stop-opacity="1"/><stop offset="1" stop-color="#ffbe63" stop-opacity="1"/></radialGradient><radialGradient id="skSd"><stop offset="0" stop-color="#ffffff" stop-opacity="1"/><stop offset="0.55" stop-color="#fff3ae" stop-opacity="1"/><stop offset="1" stop-color="#ffd24a" stop-opacity="1"/></radialGradient><radialGradient id="skSe"><stop offset="0" stop-color="#fff1c9" stop-opacity="1"/><stop offset="0.5" stop-color="#ffb457" stop-opacity="1"/><stop offset="1" stop-color="#f2703f" stop-opacity="1"/></radialGradient><radialGradient id="skM" cx=".38" cy=".35" r=".7"><stop offset="0" stop-color="#fffefa"/><stop offset=".65" stop-color="#e4e8f4"/><stop offset="1" stop-color="#b7bfda"/></radialGradient></defs><g class="sc sc-morning"><circle class="halo" cx="91" cy="37" r="36" fill="url(#skHm)"/><circle cx="91" cy="37" r="17" fill="url(#skSm)"/><g transform="translate(86 52)"><g class="cl a" fill="url(#skCm)"><ellipse cx="0" cy="0" rx="24" ry="5"/><ellipse cx="-9" cy="-3" rx="11" ry="6"/><ellipse cx="6" cy="-4" rx="13" ry="7"/></g></g><g transform="translate(52 30)"><g class="cl b" fill="url(#skCm)"><ellipse cx="0" cy="0" rx="24" ry="5"/><ellipse cx="-9" cy="-3" rx="11" ry="6"/><ellipse cx="6" cy="-4" rx="13" ry="7"/></g></g></g><g class="sc sc-day"><circle class="halo" cx="91" cy="37" r="36" fill="url(#skHd)"/><circle cx="91" cy="37" r="17" fill="url(#skSd)"/><g transform="translate(66 55)"><g class="cl a" fill="url(#skCw)"><ellipse cx="0" cy="0" rx="24" ry="5"/><ellipse cx="-9" cy="-3" rx="11" ry="6"/><ellipse cx="6" cy="-4" rx="13" ry="7"/></g></g><g transform="translate(112 18)"><g class="cl b" fill="url(#skCw)"><ellipse cx="0" cy="0" rx="24" ry="5"/><ellipse cx="-9" cy="-3" rx="11" ry="6"/><ellipse cx="6" cy="-4" rx="13" ry="7"/></g></g></g><g class="sc sc-evening"><circle class="halo" cx="91" cy="37" r="36" fill="url(#skHe)"/><circle cx="91" cy="37" r="17" fill="url(#skSe)"/><g transform="translate(94 50)"><g class="cl a" fill="url(#skCe)"><ellipse cx="0" cy="0" rx="24" ry="5"/><ellipse cx="-9" cy="-3" rx="11" ry="6"/><ellipse cx="6" cy="-4" rx="13" ry="7"/></g></g><g transform="translate(58 24)"><g class="cl b" fill="url(#skCe)"><ellipse cx="0" cy="0" rx="24" ry="5"/><ellipse cx="-9" cy="-3" rx="11" ry="6"/><ellipse cx="6" cy="-4" rx="13" ry="7"/></g></g><g transform="translate(70 66)"><g class="cl b" fill="url(#skCe)"><ellipse cx="0" cy="0" rx="24" ry="5"/><ellipse cx="-9" cy="-3" rx="11" ry="6"/><ellipse cx="6" cy="-4" rx="13" ry="7"/></g></g></g><g class="sc sc-night"><g fill="#fff"><circle class="st" style="animation-delay:-0.0s" cx="36" cy="22" r="0.9"/><circle class="st" style="animation-delay:-0.7s" cx="54" cy="46" r="0.7"/><circle class="st" style="animation-delay:-1.4s" cx="62" cy="12" r="1"/><circle class="st" style="animation-delay:-2.1s" cx="119" cy="58" r="0.8"/><circle class="st" style="animation-delay:-2.8s" cx="44" cy="66" r="0.6"/><circle class="st" style="animation-delay:-3.5s" cx="122" cy="14" r="0.7"/></g><circle class="halo" cx="91" cy="37" r="36" fill="url(#skHn)"/><circle cx="91" cy="37" r="17" fill="url(#skM)"/><g fill="#8f9abf" opacity=".34"><ellipse cx="86" cy="32" rx="4.6" ry="3.8"/><ellipse cx="94" cy="30" rx="2.6" ry="2.2"/><ellipse cx="88" cy="42" rx="3" ry="2.6"/><ellipse cx="98" cy="41" rx="3.6" ry="4"/><ellipse cx="92" cy="47" rx="2" ry="1.5"/><ellipse cx="83" cy="38" rx="1.6" ry="1.9"/></g><g transform="translate(106 56)"><g class="cl a" fill="url(#skCn)"><ellipse cx="0" cy="0" rx="24" ry="5"/><ellipse cx="-9" cy="-3" rx="11" ry="6"/><ellipse cx="6" cy="-4" rx="13" ry="7"/></g></g><g transform="translate(60 28)"><g class="cl b" fill="url(#skCn)"><ellipse cx="0" cy="0" rx="24" ry="5"/><ellipse cx="-9" cy="-3" rx="11" ry="6"/><ellipse cx="6" cy="-4" rx="13" ry="7"/></g></g></g></svg>
     <div class="home-head-text">
       <div class="home-greeting" id="homeGreeting">Hello, Welcome Back</div>
       <div class="home-title">Leave Count</div>
@@ -2663,7 +2666,7 @@ v2.12: 7-day cloud history in users/{uid}/history (needs matching Firestore rule
         <button class="btn cs-btn" onclick="cloudRestorePrev()" style="width:100%;padding:11px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>আগের data ফিরিয়ে আনুন</button>
       </div>
       <div id="cloudMsg" style="display:none;font-size:12px;font-weight:700;margin-top:10px;line-height:1.5;"></div>
-      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.41</div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.43</div>
     </div>
 
     <!-- Rescue Card (v2.11) -->
@@ -5711,7 +5714,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 })();
 </script>
 <script>
-(function(){function sky(){var e=document.querySelector('#home .home-header');if(!e)return;var h=new Date().getHours();e.dataset.sky=h>=5&&h<10?'morning':h>=10&&h<16?'day':h>=16&&h<19?'evening':'night';}sky();setInterval(sky,60000);})();
+(function(){function sky(){var e=document.querySelector('#home .home-header');if(!e)return;var h=new Date().getHours(),k=h>=6&&h<10?'morning':h>=10&&h<16?'day':h>=16&&h<18?'evening':'night';if(e.dataset.sky!==k)e.dataset.sky=k;}sky();setInterval(sky,20000);document.addEventListener('visibilitychange',sky);})();
 </script>
 
 <style id="ui218">
@@ -6296,5 +6299,48 @@ body[data-page=home] .tab-ind{border-radius:17px;box-shadow:0 4px 12px rgba(79,7
 #dataio #cloudCard .cs-pill.warn{background:#fef3c7!important;color:#92400e!important}
 #dataio #cloudCard .cs-pill.err{background:#fee2e2!important;color:#991b1b!important}
 </style>
+<style id="ui242">
+/* ===== v2.42 Home sky scene (replaces the old sun/moon disc only) ===== */
+#home .home-header::before{display:none}
+#home .sky-scene{position:absolute;top:0;right:0;width:130px;height:92px;z-index:-1;pointer-events:none;overflow:hidden;
+ -webkit-mask:radial-gradient(closest-side,#000 68%,transparent) 70% 40%/140% 130% no-repeat;mask:radial-gradient(closest-side,#000 68%,transparent) 70% 40%/140% 130% no-repeat}
+#home .sky-scene .sc{opacity:0;visibility:hidden;transition:opacity 1.6s ease,visibility 0s 1.6s}
+#home [data-sky=morning] .sc-morning,#home [data-sky=day] .sc-day,#home [data-sky=evening] .sc-evening,#home [data-sky=night] .sc-night{opacity:1;visibility:visible;transition:opacity 1.6s ease}
+#home .sky-scene .halo{transform-origin:91px 37px;animation:skBreath 7s ease-in-out infinite alternate}
+#home .sky-scene .cl{animation:skDrift 16s ease-in-out infinite alternate}
+#home .sky-scene .cl.b{animation-duration:23s;animation-direction:alternate-reverse;opacity:.7}
+#home .sky-scene .st{animation:skTwinkle 4.2s ease-in-out infinite}
+@keyframes skBreath{from{transform:scale(.93);opacity:.82}to{transform:scale(1.04);opacity:1}}
+@keyframes skDrift{from{transform:translateX(-7px)}to{transform:translateX(7px)}}
+@keyframes skTwinkle{0%,100%{opacity:.25}50%{opacity:.95}}
+@media (prefers-reduced-motion:reduce){#home .sky-scene *{animation:none!important;transition:none!important}}
+</style>
+<style id="ui243">
+#dataio #rescueOut.done{animation:rsFlash .9s ease}
+#dataio #rescueOut>.rs-done{padding:0!important;margin:6px 0 0!important;border:0!important;background:none!important;text-align:center;font-size:11.5px;font-weight:800;color:var(--text-secondary)}
+@keyframes rsFlash{0%,40%{opacity:.15;transform:translateY(6px)}100%{opacity:1;transform:none}}
+</style>
+<script id="ui243js">
+/* v2.43: শুধু ফলাফল দেখানো; কোনো data পড়ে বা লেখে না */
+(function () {
+  var out = document.getElementById('rescueOut'), waiting = false;
+  if (!out || !window.MutationObserver) return;
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('#rescueCard button[onclick]')) return;
+    waiting = !!e.target.closest('button[onclick="rescueLocal()"]');
+    out.classList.remove('done');
+  }, true);
+  new MutationObserver(function () {
+    if (!waiting || !out.firstChild || out.querySelector('.cs-pill.busy')) return;
+    waiting = false;
+    var d = document.createElement('div'); d.className = 'rs-done';
+    d.textContent = 'ফোনে খোঁজা শেষ • ' + new Date().toLocaleTimeString();
+    out.appendChild(d);
+    void out.offsetWidth; out.classList.add('done');
+    toast('ফোনে খোঁজা শেষ');
+    out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }).observe(out, { childList: true });
+})();
+</script>
 </body>
 </html>
